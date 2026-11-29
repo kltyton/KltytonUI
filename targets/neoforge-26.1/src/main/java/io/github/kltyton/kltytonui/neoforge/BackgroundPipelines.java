@@ -43,12 +43,19 @@ final class BackgroundPipelines {
     }
 
     static RenderPipeline adapt(RenderPipeline source) {
-        return PIPELINES.computeIfAbsent(source, pipeline -> pipeline.toBuilder()
-                .withLocation(Identifier.fromNamespaceAndPath("kltytonui", "pipeline/background_" + PIPELINES.size()))
-                .withVertexShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"))
-                .withFragmentShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"))
-                .withUniform("BackgroundParams", UniformType.UNIFORM_BUFFER)
-                .build());
+        return PIPELINES.computeIfAbsent(source, pipeline -> {
+            RenderPipeline.Builder builder = pipeline.toBuilder()
+                    .withLocation(Identifier.fromNamespaceAndPath("kltytonui", "pipeline/background_" + PIPELINES.size()))
+                    .withVertexShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"))
+                    .withFragmentShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"));
+            if (!pipeline.getSamplers().contains("Sampler0")) {
+                builder.withSampler("Sampler0");
+            }
+            if (pipeline.getUniforms().stream().noneMatch(u -> "BackgroundParams".equals(u.name()))) {
+                builder.withUniform("BackgroundParams", UniformType.UNIFORM_BUFFER);
+            }
+            return builder.build();
+        });
     }
 }
 

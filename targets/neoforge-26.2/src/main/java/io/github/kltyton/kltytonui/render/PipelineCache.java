@@ -70,6 +70,10 @@ public final class PipelineCache {
                         key.colorWriteMask()))
                 .withCull(key.cull());
 
+        if (key.format() == DefaultVertexFormat.POSITION_TEX) {
+            builder.withBindGroupLayout(BindGroupLayouts.SAMPLER0);
+        }
+
         if (key.depthTest() || key.polygonOffset() || key.stencilEnabled()) {
             builder.withDepthStencilState(new DepthStencilState(
                     key.depthTest() ? compareOp(key.depthFunc()) : CompareOp.ALWAYS_PASS,

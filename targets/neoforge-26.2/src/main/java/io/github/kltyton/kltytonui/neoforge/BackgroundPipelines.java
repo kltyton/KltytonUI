@@ -5,9 +5,11 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -35,12 +37,31 @@ final class BackgroundPipelines {
     }
 
     static RenderPipeline adapt(RenderPipeline source) {
-        return PIPELINES.computeIfAbsent(source, pipeline -> pipeline.toBuilder()
-                .withLocation(Identifier.fromNamespaceAndPath("kltytonui", "pipeline/background_" + PIPELINES.size()))
-                .withVertexShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"))
-                .withFragmentShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"))
-                .withBindGroupLayout(BACKGROUND_PARAMS)
-                .build());
+        return PIPELINES.computeIfAbsent(source, pipeline -> {
+            RenderPipeline.Builder builder = pipeline.toBuilder()
+                    .withLocation(Identifier.fromNamespaceAndPath("kltytonui", "pipeline/background_" + PIPELINES.size()))
+                    .withVertexShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"))
+                    .withFragmentShader(Identifier.fromNamespaceAndPath("kltytonui", "core/background"));
+            // NeoForge's toBuilder does not retain the color attachment count.
+            ColorTargetState[] colorTargets = pipeline.getColorTargetStates();
+            for (int i = 0; i < colorTargets.length; i++) {
+                ColorTargetState colorTarget = colorTargets[i];
+                if (colorTarget == null) {
+                    builder.withUnusedColorTargetState(i);
+                } else {
+                    builder.withColorTargetState(i, colorTarget);
+                }
+            }
+            List<BindGroupLayout> layouts = pipeline.getBindGroupLayouts();
+            if (!BindGroupLayout.flattenSamplers(layouts).contains("Sampler0")) {
+                builder.withBindGroupLayout(BindGroupLayouts.SAMPLER0);
+            }
+            if (BindGroupLayout.flattenUniforms(layouts).stream()
+                    .noneMatch(u -> "BackgroundParams".equals(u.name()))) {
+                builder.withBindGroupLayout(BACKGROUND_PARAMS);
+            }
+            return builder.build();
+        });
     }
 }
 
