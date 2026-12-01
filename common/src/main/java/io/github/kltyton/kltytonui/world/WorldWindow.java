@@ -1,6 +1,8 @@
 package io.github.kltyton.kltytonui.world;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.kltyton.kltytonui.api.compat.KuiSocketAttachmentRegistry;
+import io.github.kltyton.kltytonui.api.compat.KuiSocketTransform;
 import io.github.kltyton.kltytonui.dev.resource.ResourcePreviewDialog;
 import io.github.kltyton.kltytonui.event.MouseEvent;
 import io.github.kltyton.kltytonui.init.Document;
@@ -85,6 +87,11 @@ public class WorldWindow {
     private float farDepthStep = DEFAULT_FAR_DEPTH_STEP;
     private float depthNearDistance = DEFAULT_DEPTH_NEAR_DISTANCE;
     private float depthFarDistance;
+    /** Optional C11/U27 socket attachment resolved each frame via {@link KuiSocketAttachmentRegistry}. */
+    private Integer attachedEntityId;
+    private String attachedSocketName;
+    private Vec3 attachedLocalOffset = Vec3.ZERO;
+    private Quaternionf attachedLocalRotation = new Quaternionf();
 
     /**
      * The last transform used to paint this window. World rendering happens before
@@ -202,6 +209,58 @@ public class WorldWindow {
 
     public Quaternionf getOrientation() {
         return new Quaternionf(rotation);
+    }
+
+    /**
+     * Attaches this world window to an entity socket/locator resolved via {@link KuiSocketAttachmentRegistry} (C11/U27).
+     */
+    public void attachToSocket(int entityId, String socketName, Vec3 localOffset, Quaternionf localRotation) {
+        if (socketName == null || socketName.isBlank()) {
+            detachFromSocket();
+            return;
+        }
+        this.attachedEntityId = entityId;
+        this.attachedSocketName = socketName;
+        this.attachedLocalOffset = localOffset == null ? Vec3.ZERO : localOffset;
+        this.attachedLocalRotation = localRotation == null
+                ? new Quaternionf()
+                : new Quaternionf(localRotation).normalize();
+    }
+
+    /** Detaches this world window from any entity socket/locator. */
+    public void detachFromSocket() {
+        this.attachedEntityId = null;
+        this.attachedSocketName = null;
+        this.attachedLocalOffset = Vec3.ZERO;
+        this.attachedLocalRotation = new Quaternionf();
+    }
+
+    public boolean isAttachedToSocket() {
+        return attachedEntityId != null && attachedSocketName != null;
+    }
+
+    private void syncSocketAttachment(float partialTick) {
+        Integer entityId = attachedEntityId;
+        String socketName = attachedSocketName;
+        if (entityId == null || socketName == null) return;
+        KuiSocketTransform transform = KuiSocketAttachmentRegistry.resolve(entityId, socketName, partialTick);
+        if (transform == null) return;
+        Quaternionf socketOrientation = new Quaternionf(
+                transform.rotX(), transform.rotY(), transform.rotZ(), transform.rotW()
+        ).normalize();
+        Vec3 socketPos = new Vec3(transform.posX(), transform.posY(), transform.posZ());
+        Vec3 localOffset = attachedLocalOffset;
+        if (localOffset != null && (localOffset.x != 0.0d || localOffset.y != 0.0d || localOffset.z != 0.0d)) {
+            Vector3f rotatedOffset = new Vector3f(
+                    (float) localOffset.x,
+                    (float) localOffset.y,
+                    (float) localOffset.z
+            ).rotate(socketOrientation);
+            this.position = socketPos.add(rotatedOffset.x, rotatedOffset.y, rotatedOffset.z);
+        } else {
+            this.position = socketPos;
+        }
+        this.rotation.set(socketOrientation).mul(attachedLocalRotation).normalize();
     }
 
     /** Enables or disables camera-plane following while preserving the base position. */
@@ -491,6 +550,7 @@ public class WorldWindow {
      */
     public void render(PoseStack poseStack, Matrix4f viewMatrix, Matrix4f projectionMatrix, float partialTick) {
         clearInteractionTransform();
+        syncSocketAttachment(partialTick);
         Matrix4f view = viewMatrix == null ? IDENTITY_VIEW : viewMatrix;
         Vec3 cameraPos = KuiServices.client().getCameraPosition();
         Vec3 renderPosition = resolveRenderPosition(cameraPos, KuiServices.client().getCameraLookVector());

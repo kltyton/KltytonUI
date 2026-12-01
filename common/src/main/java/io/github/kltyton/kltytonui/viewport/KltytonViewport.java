@@ -3,8 +3,7 @@ package io.github.kltyton.kltytonui.viewport;
 import com.mojang.blaze3d.platform.Window;
 import io.github.kltyton.kltytonui.parser.HTML;
 import io.github.kltyton.kltytonui.spi.KuiServices;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWVidMode;
+import io.github.kltyton.kltytonui.spi.PlatformWindowBridge;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -107,10 +106,10 @@ public record KltytonViewport(
 
     private static KltytonViewport browserReference(Window window, double actualGuiScale,
                                                      Map<String, String> options) {
-        GLFWVidMode videoMode = resolveVideoMode(window);
+        int[] videoMode = PlatformWindowBridge.resolveMonitorPhysicalSize(window);
         double cssScale = browserCssScale(window);
-        int physicalWidth = videoMode == null ? windowPhysicalWidth(window) : videoMode.width();
-        int physicalHeight = videoMode == null ? windowPhysicalHeight(window) : videoMode.height();
+        int physicalWidth = videoMode == null ? windowPhysicalWidth(window) : videoMode[0];
+        int physicalHeight = videoMode == null ? windowPhysicalHeight(window) : videoMode[1];
         int width = Math.max(1, parseInt(options.get("width"), (int) Math.round(physicalWidth / cssScale)));
         int height = Math.max(1, parseInt(options.get("height"), (int) Math.round(physicalHeight / cssScale)));
         float renderScale = (float) Math.max(0.0001d, cssScale / actualGuiScale);
@@ -184,16 +183,7 @@ public record KltytonViewport(
     }
 
     private static double browserCssScale(Window window) {
-        if (window == null || KuiServices.client().getWindowHandle() == 0L) return 1.0d;
-        float[] xScale = new float[1];
-        float[] yScale = new float[1];
-        try {
-            GLFW.glfwGetWindowContentScale(KuiServices.client().getWindowHandle(), xScale, yScale);
-            double scale = Math.max(xScale[0], yScale[0]);
-            return scale > 0 && Double.isFinite(scale) ? scale : 1.0d;
-        } catch (Throwable ignored) {
-            return 1.0d;
-        }
+        return PlatformWindowBridge.resolveWindowContentScale(window);
     }
 
     private static KltytonViewport fixed(Window window, double actualGuiScale, Map<String, String> options) {
@@ -216,19 +206,6 @@ public record KltytonViewport(
             renderScale = (float) Math.max(0.0001d, parseDouble(scaleOption, 1.0d));
         }
         return new KltytonViewport(width, height, renderScale, actualGuiScale * renderScale);
-    }
-
-    private static GLFWVidMode resolveVideoMode(Window window) {
-        if (window == null || KuiServices.client().getWindowHandle() == 0L) return null;
-        try {
-            long monitor = GLFW.glfwGetWindowMonitor(KuiServices.client().getWindowHandle());
-            if (monitor == 0L) {
-                monitor = GLFW.glfwGetPrimaryMonitor();
-            }
-            return monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor);
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private static Map<String, String> parseOptions(String raw) {

@@ -1,5 +1,6 @@
 package io.github.kltyton.kltytonui.element;
 
+import io.github.kltyton.kltytonui.api.compat.KuiExternalModelProviderRegistry;
 import io.github.kltyton.kltytonui.event.Event;
 import io.github.kltyton.kltytonui.event.MouseEvent;
 import io.github.kltyton.kltytonui.init.Document;
@@ -71,7 +72,8 @@ public final class Model extends Element implements BodyRenderNodeProvider {
         ModelSpec next = getModelSpec();
         if (!next.sameSource(observed)) {
             releasePreview();
-            preview = KuiServices.models().create(next);
+            KuiModelRenderService.Preview external = KuiExternalModelProviderRegistry.create(next);
+            preview = external != null ? external : KuiServices.models().create(next);
         }
         if (!next.equals(observed) && document != null) document.markDirty(this, Drawer.REPAINT);
         observed = next;

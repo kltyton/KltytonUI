@@ -4,7 +4,8 @@ import io.github.kltyton.kltytonui.init.Document;
 import io.github.kltyton.kltytonui.init.Element;
 import io.github.kltyton.kltytonui.event.Event;
 import io.github.kltyton.kltytonui.render.Operation;
-import org.lwjgl.glfw.GLFW;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
+import io.github.kltyton.kltytonui.spi.PlatformWindowBridge;
 
 public class KeyEvent extends Event {
     public enum Source {
@@ -39,16 +40,16 @@ public class KeyEvent extends Event {
         this.key = resolveKey(keyCode, scanCode);
         this.code = resolveCode(keyCode);
         this.source = source == null ? Source.INPUT_EVENT : source;
-        this.altKey = ((modifiers & GLFW.GLFW_MOD_ALT) != 0)
+        this.altKey = ((modifiers & KeyCodes.MOD_ALT) != 0)
                 || isModifierPressed("key.keyboard.left.alt")
                 || isModifierPressed("key.keyboard.right.alt");
-        this.shiftKey = ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0)
+        this.shiftKey = ((modifiers & KeyCodes.MOD_SHIFT) != 0)
                 || isModifierPressed("key.keyboard.left.shift")
                 || isModifierPressed("key.keyboard.right.shift");
-        this.controlKey = ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0)
+        this.controlKey = ((modifiers & KeyCodes.MOD_CONTROL) != 0)
                 || isModifierPressed("key.keyboard.left.control")
                 || isModifierPressed("key.keyboard.right.control");
-        this.metaKey = ((modifiers & GLFW.GLFW_MOD_SUPER) != 0)
+        this.metaKey = ((modifiers & KeyCodes.MOD_SUPER) != 0)
                 || isModifierPressed("key.keyboard.left.win")
                 || isModifierPressed("key.keyboard.right.win");
     }
@@ -71,88 +72,88 @@ public class KeyEvent extends Event {
 
     private static String resolveKey(int keyCode, int scanCode) {
         return switch (keyCode) {
-            case GLFW.GLFW_KEY_ENTER -> "Enter";
-            case GLFW.GLFW_KEY_ESCAPE -> "Escape";
-            case GLFW.GLFW_KEY_BACKSPACE -> "Backspace";
-            case GLFW.GLFW_KEY_TAB -> "Tab";
-            case GLFW.GLFW_KEY_SPACE -> " ";
-            case GLFW.GLFW_KEY_LEFT -> "ArrowLeft";
-            case GLFW.GLFW_KEY_RIGHT -> "ArrowRight";
-            case GLFW.GLFW_KEY_UP -> "ArrowUp";
-            case GLFW.GLFW_KEY_DOWN -> "ArrowDown";
-            case GLFW.GLFW_KEY_DELETE -> "Delete";
-            case GLFW.GLFW_KEY_HOME -> "Home";
-            case GLFW.GLFW_KEY_END -> "End";
-            case GLFW.GLFW_KEY_PAGE_UP -> "PageUp";
-            case GLFW.GLFW_KEY_PAGE_DOWN -> "PageDown";
-            case GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT -> "Shift";
-            case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL -> "Control";
-            case GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT -> "Alt";
-            case GLFW.GLFW_KEY_LEFT_SUPER, GLFW.GLFW_KEY_RIGHT_SUPER -> "Meta";
+            case KeyCodes.KEY_ENTER -> "Enter";
+            case KeyCodes.KEY_ESCAPE -> "Escape";
+            case KeyCodes.KEY_BACKSPACE -> "Backspace";
+            case KeyCodes.KEY_TAB -> "Tab";
+            case KeyCodes.KEY_SPACE -> " ";
+            case KeyCodes.KEY_LEFT -> "ArrowLeft";
+            case KeyCodes.KEY_RIGHT -> "ArrowRight";
+            case KeyCodes.KEY_UP -> "ArrowUp";
+            case KeyCodes.KEY_DOWN -> "ArrowDown";
+            case KeyCodes.KEY_DELETE -> "Delete";
+            case KeyCodes.KEY_HOME -> "Home";
+            case KeyCodes.KEY_END -> "End";
+            case KeyCodes.KEY_PAGE_UP -> "PageUp";
+            case KeyCodes.KEY_PAGE_DOWN -> "PageDown";
+            case KeyCodes.KEY_LEFT_SHIFT, KeyCodes.KEY_RIGHT_SHIFT -> "Shift";
+            case KeyCodes.KEY_LEFT_CONTROL, KeyCodes.KEY_RIGHT_CONTROL -> "Control";
+            case KeyCodes.KEY_LEFT_ALT, KeyCodes.KEY_RIGHT_ALT -> "Alt";
+            case KeyCodes.KEY_LEFT_SUPER, KeyCodes.KEY_RIGHT_SUPER -> "Meta";
             default -> {
-                String glfwName = GLFW.glfwGetKeyName(keyCode, scanCode);
-                if (glfwName == null || glfwName.isBlank()) yield "Unidentified";
-                yield glfwName.length() == 1 ? glfwName.toLowerCase() : glfwName;
+                String keyName = PlatformWindowBridge.getKeyName(keyCode, scanCode);
+                if (keyName == null || keyName.isBlank()) yield "Unidentified";
+                yield keyName.length() == 1 ? keyName.toLowerCase() : keyName;
             }
         };
     }
 
     private static String resolveCode(int keyCode) {
         return switch (keyCode) {
-            case GLFW.GLFW_KEY_A -> "KeyA";
-            case GLFW.GLFW_KEY_B -> "KeyB";
-            case GLFW.GLFW_KEY_C -> "KeyC";
-            case GLFW.GLFW_KEY_D -> "KeyD";
-            case GLFW.GLFW_KEY_E -> "KeyE";
-            case GLFW.GLFW_KEY_F -> "KeyF";
-            case GLFW.GLFW_KEY_G -> "KeyG";
-            case GLFW.GLFW_KEY_H -> "KeyH";
-            case GLFW.GLFW_KEY_I -> "KeyI";
-            case GLFW.GLFW_KEY_J -> "KeyJ";
-            case GLFW.GLFW_KEY_K -> "KeyK";
-            case GLFW.GLFW_KEY_L -> "KeyL";
-            case GLFW.GLFW_KEY_M -> "KeyM";
-            case GLFW.GLFW_KEY_N -> "KeyN";
-            case GLFW.GLFW_KEY_O -> "KeyO";
-            case GLFW.GLFW_KEY_P -> "KeyP";
-            case GLFW.GLFW_KEY_Q -> "KeyQ";
-            case GLFW.GLFW_KEY_R -> "KeyR";
-            case GLFW.GLFW_KEY_S -> "KeyS";
-            case GLFW.GLFW_KEY_T -> "KeyT";
-            case GLFW.GLFW_KEY_U -> "KeyU";
-            case GLFW.GLFW_KEY_V -> "KeyV";
-            case GLFW.GLFW_KEY_W -> "KeyW";
-            case GLFW.GLFW_KEY_X -> "KeyX";
-            case GLFW.GLFW_KEY_Y -> "KeyY";
-            case GLFW.GLFW_KEY_Z -> "KeyZ";
-            case GLFW.GLFW_KEY_0 -> "Digit0";
-            case GLFW.GLFW_KEY_1 -> "Digit1";
-            case GLFW.GLFW_KEY_2 -> "Digit2";
-            case GLFW.GLFW_KEY_3 -> "Digit3";
-            case GLFW.GLFW_KEY_4 -> "Digit4";
-            case GLFW.GLFW_KEY_5 -> "Digit5";
-            case GLFW.GLFW_KEY_6 -> "Digit6";
-            case GLFW.GLFW_KEY_7 -> "Digit7";
-            case GLFW.GLFW_KEY_8 -> "Digit8";
-            case GLFW.GLFW_KEY_9 -> "Digit9";
-            case GLFW.GLFW_KEY_ENTER -> "Enter";
-            case GLFW.GLFW_KEY_ESCAPE -> "Escape";
-            case GLFW.GLFW_KEY_BACKSPACE -> "Backspace";
-            case GLFW.GLFW_KEY_TAB -> "Tab";
-            case GLFW.GLFW_KEY_SPACE -> "Space";
-            case GLFW.GLFW_KEY_LEFT -> "ArrowLeft";
-            case GLFW.GLFW_KEY_RIGHT -> "ArrowRight";
-            case GLFW.GLFW_KEY_UP -> "ArrowUp";
-            case GLFW.GLFW_KEY_DOWN -> "ArrowDown";
-            case GLFW.GLFW_KEY_DELETE -> "Delete";
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> "ShiftLeft";
-            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "ShiftRight";
-            case GLFW.GLFW_KEY_LEFT_CONTROL -> "ControlLeft";
-            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "ControlRight";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "AltLeft";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "AltRight";
-            case GLFW.GLFW_KEY_LEFT_SUPER -> "MetaLeft";
-            case GLFW.GLFW_KEY_RIGHT_SUPER -> "MetaRight";
+            case KeyCodes.KEY_A -> "KeyA";
+            case KeyCodes.KEY_B -> "KeyB";
+            case KeyCodes.KEY_C -> "KeyC";
+            case KeyCodes.KEY_D -> "KeyD";
+            case KeyCodes.KEY_E -> "KeyE";
+            case KeyCodes.KEY_F -> "KeyF";
+            case KeyCodes.KEY_G -> "KeyG";
+            case KeyCodes.KEY_H -> "KeyH";
+            case KeyCodes.KEY_I -> "KeyI";
+            case KeyCodes.KEY_J -> "KeyJ";
+            case KeyCodes.KEY_K -> "KeyK";
+            case KeyCodes.KEY_L -> "KeyL";
+            case KeyCodes.KEY_M -> "KeyM";
+            case KeyCodes.KEY_N -> "KeyN";
+            case KeyCodes.KEY_O -> "KeyO";
+            case KeyCodes.KEY_P -> "KeyP";
+            case KeyCodes.KEY_Q -> "KeyQ";
+            case KeyCodes.KEY_R -> "KeyR";
+            case KeyCodes.KEY_S -> "KeyS";
+            case KeyCodes.KEY_T -> "KeyT";
+            case KeyCodes.KEY_U -> "KeyU";
+            case KeyCodes.KEY_V -> "KeyV";
+            case KeyCodes.KEY_W -> "KeyW";
+            case KeyCodes.KEY_X -> "KeyX";
+            case KeyCodes.KEY_Y -> "KeyY";
+            case KeyCodes.KEY_Z -> "KeyZ";
+            case KeyCodes.KEY_0 -> "Digit0";
+            case KeyCodes.KEY_1 -> "Digit1";
+            case KeyCodes.KEY_2 -> "Digit2";
+            case KeyCodes.KEY_3 -> "Digit3";
+            case KeyCodes.KEY_4 -> "Digit4";
+            case KeyCodes.KEY_5 -> "Digit5";
+            case KeyCodes.KEY_6 -> "Digit6";
+            case KeyCodes.KEY_7 -> "Digit7";
+            case KeyCodes.KEY_8 -> "Digit8";
+            case KeyCodes.KEY_9 -> "Digit9";
+            case KeyCodes.KEY_ENTER -> "Enter";
+            case KeyCodes.KEY_ESCAPE -> "Escape";
+            case KeyCodes.KEY_BACKSPACE -> "Backspace";
+            case KeyCodes.KEY_TAB -> "Tab";
+            case KeyCodes.KEY_SPACE -> "Space";
+            case KeyCodes.KEY_LEFT -> "ArrowLeft";
+            case KeyCodes.KEY_RIGHT -> "ArrowRight";
+            case KeyCodes.KEY_UP -> "ArrowUp";
+            case KeyCodes.KEY_DOWN -> "ArrowDown";
+            case KeyCodes.KEY_DELETE -> "Delete";
+            case KeyCodes.KEY_LEFT_SHIFT -> "ShiftLeft";
+            case KeyCodes.KEY_RIGHT_SHIFT -> "ShiftRight";
+            case KeyCodes.KEY_LEFT_CONTROL -> "ControlLeft";
+            case KeyCodes.KEY_RIGHT_CONTROL -> "ControlRight";
+            case KeyCodes.KEY_LEFT_ALT -> "AltLeft";
+            case KeyCodes.KEY_RIGHT_ALT -> "AltRight";
+            case KeyCodes.KEY_LEFT_SUPER -> "MetaLeft";
+            case KeyCodes.KEY_RIGHT_SUPER -> "MetaRight";
             default -> "Unidentified";
         };
     }

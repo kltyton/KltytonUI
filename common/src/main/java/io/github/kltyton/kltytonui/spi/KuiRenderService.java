@@ -342,6 +342,20 @@ public interface KuiRenderService {
     /** Returns the GL version string, or {@code null} if unavailable (used for GLES detection). */
     String getGLVersionString();
 
+    /** Returns read-only capability flags of the active graphics backend (C16 / U02 / U03). */
+    default KuiRenderCapability capabilities() {
+        String gl = getGLVersionString();
+        return new KuiRenderCapability(
+                "OpenGL",
+                gl == null ? "" : gl,
+                false,
+                false,
+                supportsStencil(),
+                usesClipLayers(),
+                false
+        );
+    }
+
     /** Whether this loader can attach and draw against a stencil buffer. */
     default boolean supportsStencil() {
         return true;

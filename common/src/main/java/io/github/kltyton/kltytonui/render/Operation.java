@@ -16,7 +16,7 @@ import io.github.kltyton.kltytonui.spi.KuiKeyService;
 import io.github.kltyton.kltytonui.spi.KuiServices;
 import io.github.kltyton.kltytonui.loader.ClientLoader;
 import io.github.kltyton.kltytonui.layout.Position;
-import org.lwjgl.glfw.GLFW;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
 import io.github.kltyton.kltytonui.event.Event;
 import io.github.kltyton.kltytonui.init.Document;
 import io.github.kltyton.kltytonui.init.Element;
@@ -190,8 +190,8 @@ public class Operation {
                     documentCanceled[0] = true;
                     return;
                 }
-                if (key == GLFW.GLFW_KEY_TAB && document.moveSequentialFocus(
-                        keyEvent != null ? keyEvent.shiftKey : (modifiers & GLFW.GLFW_MOD_SHIFT) != 0)) {
+                if (key == KeyCodes.KEY_TAB && document.moveSequentialFocus(
+                        keyEvent != null ? keyEvent.shiftKey : (modifiers & KeyCodes.MOD_SHIFT) != 0)) {
                     documentCanceled[0] = true;
                     return;
                 }
@@ -212,33 +212,33 @@ public class Operation {
                     }
                     boolean keepSelection = isShiftDown();
                     boolean handled = true;
-                    if (key == GLFW.GLFW_KEY_LEFT) {
+                    if (key == KeyCodes.KEY_LEFT) {
                         selection.moveLeft(keepSelection);
-                    } else if (key == GLFW.GLFW_KEY_RIGHT) {
+                    } else if (key == KeyCodes.KEY_RIGHT) {
                         selection.moveRight(keepSelection);
-                    } else if (key == GLFW.GLFW_KEY_UP) {
+                    } else if (key == KeyCodes.KEY_UP) {
                         selection.moveUp(keepSelection);
-                    } else if (key == GLFW.GLFW_KEY_DOWN) {
+                    } else if (key == KeyCodes.KEY_DOWN) {
                         selection.moveDown(keepSelection);
-                    } else if (key == GLFW.GLFW_KEY_HOME) {
+                    } else if (key == KeyCodes.KEY_HOME) {
                         selection.moveToHome(keepSelection);
-                    } else if (key == GLFW.GLFW_KEY_END) {
+                    } else if (key == KeyCodes.KEY_END) {
                         selection.moveToEnd(keepSelection);
-                    } else if (key == GLFW.GLFW_KEY_A && ctrlDown) {
+                    } else if (key == KeyCodes.KEY_A && ctrlDown) {
                         selection.selectAll(focusedElement);
-                    } else if (key == GLFW.GLFW_KEY_ESCAPE) {
+                    } else if (key == KeyCodes.KEY_ESCAPE) {
                         document.clearFocus();
-                    } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                    } else if (key == KeyCodes.KEY_BACKSPACE) {
                         RichTextEditing.deleteBackward((RichText) focusedElement);
-                    } else if (key == GLFW.GLFW_KEY_DELETE) {
+                    } else if (key == KeyCodes.KEY_DELETE) {
                         RichTextEditing.deleteForward((RichText) focusedElement);
-                    } else if (key == GLFW.GLFW_KEY_ENTER) {
+                    } else if (key == KeyCodes.KEY_ENTER) {
                         RichTextEditing.insertParagraph((RichText) focusedElement);
-                    } else if (ctrlDown && key == GLFW.GLFW_KEY_Z && !isShiftDown()) {
+                    } else if (ctrlDown && key == KeyCodes.KEY_Z && !isShiftDown()) {
                         RichTextEditing.undo((RichText) focusedElement);
-                    } else if (ctrlDown && (key == GLFW.GLFW_KEY_Y || (key == GLFW.GLFW_KEY_Z && isShiftDown()))) {
+                    } else if (ctrlDown && (key == KeyCodes.KEY_Y || (key == KeyCodes.KEY_Z && isShiftDown()))) {
                         RichTextEditing.redo((RichText) focusedElement);
-                    } else if (ctrlDown && key == GLFW.GLFW_KEY_V) {
+                    } else if (ctrlDown && key == KeyCodes.KEY_V) {
                         Event clipboard = new Event(focusedElement, "paste", true);
                         clipboard.cancelable = true;
                         clipboard.clipboardData = new ClipboardDataBridge();
@@ -252,7 +252,7 @@ public class Operation {
                                 RichTextEditing.pasteText((RichText) focusedElement, getClipboardText());
                             }
                         }
-                    } else if (ctrlDown && key == GLFW.GLFW_KEY_C && !selection.collapsed()) {
+                    } else if (ctrlDown && key == KeyCodes.KEY_C && !selection.collapsed()) {
                         Event clipboard = new Event(focusedElement, "copy", true);
                         clipboard.cancelable = true;
                         clipboard.clipboardData = new ClipboardDataBridge();
@@ -265,7 +265,7 @@ public class Operation {
                             RichTextRange copyRange = selection.toRange();
                             setInternalClipboardHtml(copyRange == null ? null : copyRange.toHtml());
                         }
-                    } else if (ctrlDown && key == GLFW.GLFW_KEY_X && !selection.collapsed()) {
+                    } else if (ctrlDown && key == KeyCodes.KEY_X && !selection.collapsed()) {
                         Event clipboard = new Event(focusedElement, "cut", true);
                         clipboard.cancelable = true;
                         clipboard.clipboardData = new ClipboardDataBridge();
@@ -296,7 +296,7 @@ public class Operation {
                         && ("submit".equalsIgnoreCase(input.getType())
                         || "reset".equalsIgnoreCase(input.getType())
                         || "button".equalsIgnoreCase(input.getType()))))
-                        && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
+                        && (key == KeyCodes.KEY_ENTER || key == KeyCodes.KEY_SPACE)) {
                     focusedElement.click();
                     documentCanceled[0] = true;
                     return;
@@ -309,14 +309,14 @@ public class Operation {
 
                 if (focusedElement instanceof AbstractText textElement) {
                     if (ctrlDown) {
-                        if (key == GLFW.GLFW_KEY_A) {
+                        if (key == KeyCodes.KEY_A) {
                             if (textElement.canSelectText()) {
                                 textElement.selectAll();
                                 documentCanceled[0] = true;
                                 return;
                             }
                         }
-                        if (key == GLFW.GLFW_KEY_C) {
+                        if (key == KeyCodes.KEY_C) {
                             if (textElement.canSelectText() && !selectedText.isEmpty()) {
                                 Event clipboard = new Event(focusedElement, "copy", true);
                                 clipboard.cancelable = true;
@@ -329,7 +329,7 @@ public class Operation {
                                 }
                             }
                         }
-                        if (key == GLFW.GLFW_KEY_X) {
+                        if (key == KeyCodes.KEY_X) {
                             if (textElement.canEditText() && textElement.hasSelection()) {
                                 Event clipboard = new Event(focusedElement, "cut", true);
                                 clipboard.cancelable = true;
@@ -343,7 +343,7 @@ public class Operation {
                                 }
                             }
                         }
-                        if (key == GLFW.GLFW_KEY_V) {
+                        if (key == KeyCodes.KEY_V) {
                             if (textElement.canEditText()) {
                                 Event clipboard = new Event(focusedElement, "paste", true);
                                 clipboard.cancelable = true;
@@ -357,7 +357,7 @@ public class Operation {
                                 }
                             }
                         }
-                        if (key == GLFW.GLFW_KEY_Z) {
+                        if (key == KeyCodes.KEY_Z) {
                             if (textElement.canEditText() && textElement.undo()) {
                                 documentCanceled[0] = true;
                                 return;
@@ -365,38 +365,38 @@ public class Operation {
                         }
                     }
 
-                    if (focusedElement instanceof Input input && key == GLFW.GLFW_KEY_SPACE && input.handleSpaceKey()) {
+                    if (focusedElement instanceof Input input && key == KeyCodes.KEY_SPACE && input.handleSpaceKey()) {
                         documentCanceled[0] = true;
                         return;
                     }
 
                     if (!textElement.canEditText()) return;
 
-                    if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                    if (key == KeyCodes.KEY_BACKSPACE) {
                         textElement.deleteBackward();
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_DELETE) {
+                    } else if (key == KeyCodes.KEY_DELETE) {
                         textElement.deleteForward();
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_LEFT) {
+                    } else if (key == KeyCodes.KEY_LEFT) {
                         textElement.moveCursor(-1, isShiftDown() && textElement.canSelectText());
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_RIGHT) {
+                    } else if (key == KeyCodes.KEY_RIGHT) {
                         textElement.moveCursor(1, isShiftDown() && textElement.canSelectText());
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_HOME) {
+                    } else if (key == KeyCodes.KEY_HOME) {
                         textElement.moveCursorToHome(isShiftDown() && textElement.canSelectText());
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_END) {
+                    } else if (key == KeyCodes.KEY_END) {
                         textElement.moveCursorToEnd(isShiftDown() && textElement.canSelectText());
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_UP) {
+                    } else if (key == KeyCodes.KEY_UP) {
                         textElement.moveCursorByLine(-1, isShiftDown() && textElement.canSelectText());
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_DOWN) {
+                    } else if (key == KeyCodes.KEY_DOWN) {
                         textElement.moveCursorByLine(1, isShiftDown() && textElement.canSelectText());
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_ENTER) {
+                    } else if (key == KeyCodes.KEY_ENTER) {
                         if (textElement.isMultiline()) {
                             textElement.insertText("\n");
                         } else {
@@ -405,7 +405,7 @@ public class Operation {
                             }
                         }
                         documentCanceled[0] = true;
-                    } else if (key == GLFW.GLFW_KEY_ESCAPE) {
+                    } else if (key == KeyCodes.KEY_ESCAPE) {
                         document.clearFocus();
                         documentCanceled[0] = true;
                     } else if (shouldConsumeTextEntryKey(focusedElement, key)) {
@@ -416,17 +416,17 @@ public class Operation {
                 } else {
                     // 非输入控件（或无焦点）：文档级选择快捷键
                     if (ctrlDown) {
-                        if (key == GLFW.GLFW_KEY_A && document == selectionTargetDocument && document.selectAllDocumentText()) {
+                        if (key == KeyCodes.KEY_A && document == selectionTargetDocument && document.selectAllDocumentText()) {
                             documentCanceled[0] = true;
                             return;
                         }
-                        if (key == GLFW.GLFW_KEY_C && !selectedText.isEmpty()) {
+                        if (key == KeyCodes.KEY_C && !selectedText.isEmpty()) {
                             setClipboardText(selectedText);
                             documentCanceled[0] = true;
                             return;
                         }
                     }
-                    if (key == GLFW.GLFW_KEY_ESCAPE && document.hasDocumentSelection()) {
+                    if (key == KeyCodes.KEY_ESCAPE && document.hasDocumentSelection()) {
                         document.clearDocumentSelection();
                         document.clearFocus();
                         documentCanceled[0] = true;
@@ -477,23 +477,23 @@ public class Operation {
     }
 
     private static boolean isTextEntryKey(int key) {
-        return (key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z)
-                || (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9)
-                || (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_EQUAL)
-                || key == GLFW.GLFW_KEY_SPACE
-                || key == GLFW.GLFW_KEY_APOSTROPHE
-                || key == GLFW.GLFW_KEY_COMMA
-                || key == GLFW.GLFW_KEY_MINUS
-                || key == GLFW.GLFW_KEY_PERIOD
-                || key == GLFW.GLFW_KEY_SLASH
-                || key == GLFW.GLFW_KEY_SEMICOLON
-                || key == GLFW.GLFW_KEY_EQUAL
-                || key == GLFW.GLFW_KEY_LEFT_BRACKET
-                || key == GLFW.GLFW_KEY_BACKSLASH
-                || key == GLFW.GLFW_KEY_RIGHT_BRACKET
-                || key == GLFW.GLFW_KEY_GRAVE_ACCENT
-                || key == GLFW.GLFW_KEY_WORLD_1
-                || key == GLFW.GLFW_KEY_WORLD_2;
+        return (key >= KeyCodes.KEY_A && key <= KeyCodes.KEY_Z)
+                || (key >= KeyCodes.KEY_0 && key <= KeyCodes.KEY_9)
+                || (key >= KeyCodes.KEY_KP_0 && key <= KeyCodes.KEY_KP_EQUAL)
+                || key == KeyCodes.KEY_SPACE
+                || key == KeyCodes.KEY_APOSTROPHE
+                || key == KeyCodes.KEY_COMMA
+                || key == KeyCodes.KEY_MINUS
+                || key == KeyCodes.KEY_PERIOD
+                || key == KeyCodes.KEY_SLASH
+                || key == KeyCodes.KEY_SEMICOLON
+                || key == KeyCodes.KEY_EQUAL
+                || key == KeyCodes.KEY_LEFT_BRACKET
+                || key == KeyCodes.KEY_BACKSLASH
+                || key == KeyCodes.KEY_RIGHT_BRACKET
+                || key == KeyCodes.KEY_GRAVE_ACCENT
+                || key == KeyCodes.KEY_WORLD_1
+                || key == KeyCodes.KEY_WORLD_2;
     }
 
     private static boolean handleFrameworkShortcut(int key) {
@@ -594,7 +594,7 @@ public class Operation {
         if (isDuplicateKeyEvent(key, scanCode, action, modifiers)) {
             return false;
         }
-        if (action == GLFW.GLFW_RELEASE) {
+        if (action == KeyCodes.ACTION_RELEASE) {
             onKeyReleased(key, scanCode, modifiers, source);
             return false;
         }

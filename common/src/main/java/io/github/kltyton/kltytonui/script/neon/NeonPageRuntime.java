@@ -57,6 +57,7 @@ public final class NeonPageRuntime {
         RUNTIMES.clear();
         engine.close();
     }
+    public static int activeRuntimeCount() { return RUNTIMES.size(); }
     static NeonEngine engine() { return engine; }
     public static NeonDocumentRuntime activeDocument() { return ACTIVE.get(); }
     public static boolean isActive() { return ACTIVE.get() != null; }

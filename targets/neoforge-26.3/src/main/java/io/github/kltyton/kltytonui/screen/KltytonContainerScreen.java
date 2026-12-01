@@ -1,0 +1,367 @@
+package io.github.kltyton.kltytonui.screen;
+
+import io.github.kltyton.kltytonui.client.gui.KltytonGuiLayers;
+import io.github.kltyton.kltytonui.client.gui.pip.KltytonUiPipRenderState;
+import io.github.kltyton.kltytonui.dom.SlotContentRules;
+import io.github.kltyton.kltytonui.element.Item;
+import io.github.kltyton.kltytonui.element.MinecraftElement;
+import io.github.kltyton.kltytonui.event.Event;
+import io.github.kltyton.kltytonui.init.Document;
+import io.github.kltyton.kltytonui.init.Element;
+import io.github.kltyton.kltytonui.layout.Size;
+import io.github.kltyton.kltytonui.style.Cursor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
+import io.github.kltyton.kltytonui.spi.SdlKeyMapper;
+
+import javax.annotation.Nonnull;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Container screen hosting an KUI document (26.2 port).
+ *
+ * <p>The document itself is not drawn here: the fullscreen Picture-in-Picture
+ * overlay rasterises every live document, exactly like {@link KltytonScreen}.
+ * Ordering is the only subtlety — submission order is the z order of the 26.2
+ * GUI renderer, so this screen submits the UI PIP state itself between the
+ * vanilla background and its extractor-drawn slot items, and
+ * {@code Client.drawScreen} skips its own UI submission for
+ * {@link KuiLinkedScreen}s. Vanilla slot rendering is cancelled by
+ * {@code AbstractContainerScreenMixin}; menu slot items, display slot items
+ * and tooltips are all extracted here.</p>
+ */
+public class KltytonContainerScreen<M extends net.minecraft.world.inventory.AbstractContainerMenu> extends AbstractContainerScreen<M> implements KuiLinkedScreen {
+    private Document linkedDocument;
+    private SlotDataBinder slotBinder;
+    private KltytonUiPipRenderState.FloatingItemBatch floatingItems =
+            new KltytonUiPipRenderState.FloatingItemBatch();
+
+    public KltytonContainerScreen(M menu, Inventory inventory, Component title) {
+        super(menu, inventory, title,
+                Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledWidth()),
+                Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledHeight()));
+    }
+
+    public Document getLinkedDocument() {
+        return linkedDocument;
+    }
+
+    public boolean usesKltytonMenu() {
+        return menu instanceof KltytonContainerMenu;
+    }
+
+    @SuppressWarnings("removal")
+    public int getGuiLeft() {
+        return leftPos;
+    }
+
+    @SuppressWarnings("removal")
+    public int getGuiTop() {
+        return topPos;
+    }
+
+    public int findSlotIndexAt(double mouseX, double mouseY) {
+        if (slotBinder == null) return -1;
+        return slotBinder.findSlotIndexAt(mouseX, mouseY, leftPos, topPos);
+    }
+
+    public boolean isSlotPointerInteractable(Slot slot) {
+        if (slotBinder == null) return false;
+        return slotBinder.isSlotPointerInteractable(slot);
+    }
+
+    public boolean isSlotBound(Slot slot) {
+        return slotBinder != null && slotBinder.isSlotBound(slot);
+    }
+
+    public boolean isBoundElementHovered(Slot slot, double mouseX, double mouseY) {
+        return slotBinder != null && slotBinder.isBoundElementHovered(slot, mouseX, mouseY);
+    }
+
+    public boolean pruneInvalidQuickCraftSlot(Slot slot) {
+        Set<Slot> quickCraftSlots = this.quickCraftSlots;
+        if (!isQuickCrafting
+                || quickCraftSlots == null
+                || quickCraftSlots.size() <= 1
+                || !quickCraftSlots.contains(slot)) {
+            return false;
+        }
+
+        ItemStack carried = menu.getCarried();
+        if (carried.isEmpty()
+                || (net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+                && menu.canDragTo(slot))) {
+            return false;
+        }
+
+        quickCraftSlots.remove(slot);
+        return true;
+    }
+
+    public void captureFloatingItem(ItemStack stack, int x, int y, String overlayText) {
+        floatingItems.add(stack, x, y, overlayText, 0);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+
+        if (!(menu instanceof KltytonContainerMenu kuiMenu)) {
+            if (slotBinder != null) {
+                slotBinder.clear();
+                slotBinder = null;
+            }
+            return;
+        }
+
+        if (linkedDocument == null || linkedDocument.isDisposed()) {
+            if (linkedDocument != null) io.github.kltyton.kltytonui.render.ScreenDocumentCache.detach(linkedDocument);
+            if (slotBinder != null) {
+                slotBinder.clear();
+                slotBinder = null;
+            }
+            linkedDocument = Document.createForScreen(kuiMenu.getTemplatePath());
+            if (linkedDocument == null) return;
+            io.github.kltyton.kltytonui.render.ScreenDocumentCache.attach(linkedDocument);
+        }
+        linkedDocument.applyViewport(false);
+
+        if (slotBinder == null) {
+            slotBinder = new SlotDataBinder(kuiMenu);
+            slotBinder.setDisplayStateResolver(this::resolveMenuSlotDisplayState);
+            slotBinder.bindSlotsFromDocument(linkedDocument);
+        }
+        slotBinder.syncAllSlotPositions(linkedDocument, leftPos, topPos, true);
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        super.resize(width, height);
+        if (linkedDocument != null) {
+            linkedDocument.applyViewport(true);
+        }
+    }
+
+    @Override
+    public void extractRenderState(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        floatingItems = new KltytonUiPipRenderState.FloatingItemBatch();
+        // Keep the DOM-defined slot positions in sync (1.21.1 did this at the
+        // top of render()).
+        if (linkedDocument != null && slotBinder != null) {
+            if (slotBinder.shouldRebindSlotsFromDom(linkedDocument)) {
+                slotBinder.bindSlotsFromDocument(linkedDocument);
+                slotBinder.syncAllSlotPositions(linkedDocument, leftPos, topPos, true);
+            } else {
+                slotBinder.syncAllSlotPositions(linkedDocument, leftPos, topPos, false);
+            }
+            slotBinder.syncBoundSlotStates();
+            slotBinder.syncBoundSlotHoverStates(mouseX, mouseY);
+        }
+
+        // Vanilla contributes only its background and interaction bookkeeping.
+        // Slot extraction is cancelled, while floating items are captured by the
+        // mixin and appended to the same KUI PIP paint pass below.
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        KltytonGuiLayers.submitUi(guiGraphics, floatingItems);
+        drawSlotHoverTooltipByElement(guiGraphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected void extractLabels(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+    }
+
+    /**
+     * Vanilla hovered-slot tooltip is replaced by the element-aware one below.
+     */
+    @Override
+    protected void extractTooltip(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+    }
+
+    private SlotDataBinder.SlotItemState resolveMenuSlotDisplayState(Slot slot) {
+        if (slot == null || !slot.isActive()) {
+            return new SlotDataBinder.SlotItemState(ItemStack.EMPTY, null, false);
+        }
+
+        ItemStack renderStack = slot.getItem();
+        ItemStack carried = menu.getCarried();
+        Set<Slot> quickCraftSlots = this.quickCraftSlots;
+        if (!isQuickCrafting
+                || carried.isEmpty()
+                || quickCraftSlots == null
+                || !quickCraftSlots.contains(slot)) {
+            return new SlotDataBinder.SlotItemState(renderStack, null, false);
+        }
+        if (quickCraftSlots.size() <= 1) {
+            return new SlotDataBinder.SlotItemState(ItemStack.EMPTY, null, false);
+        }
+        if (!net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+                || !menu.canDragTo(slot)) {
+            return new SlotDataBinder.SlotItemState(renderStack, null, false);
+        }
+
+        int baseCount = net.minecraft.world.inventory.AbstractContainerMenu.getQuickCraftPlaceCount(
+                quickCraftSlots.size(),
+                quickCraftingType,
+                carried
+        );
+        int existingCount = renderStack.isEmpty() ? 0 : renderStack.getCount();
+        int maxStackSize = Math.min(carried.getMaxStackSize(), slot.getMaxStackSize(carried));
+        int placeCount = baseCount + existingCount;
+        String overlayText = null;
+        if (placeCount > maxStackSize) {
+            placeCount = maxStackSize;
+            overlayText = net.minecraft.ChatFormatting.YELLOW + String.valueOf(maxStackSize);
+        }
+        return new SlotDataBinder.SlotItemState(carried.copyWithCount(placeCount), overlayText, true);
+    }
+
+    private void drawSlotHoverTooltipByElement(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+        if (linkedDocument == null) return;
+
+        List<Element> elements = linkedDocument.getElements();
+        for (int index = elements.size() - 1; index >= 0; index--) {
+            Element element = elements.get(index);
+            if (!(element instanceof io.github.kltyton.kltytonui.element.Slot slot)
+                    || !slot.isHover
+                    || !slot.canShowItemTooltip()) {
+                continue;
+            }
+
+            Item item = SlotContentRules.getDisplayItem(slot);
+            ItemStack stack = item == null ? ItemStack.EMPTY : item.getTooltipStack();
+            if (stack.isEmpty() || !shouldShowTooltip(stack)) continue;
+            item.renderTooltip(guiGraphics, mouseX, mouseY);
+            return;
+        }
+
+        for (int index = elements.size() - 1; index >= 0; index--) {
+            Element element = elements.get(index);
+            if (!(element instanceof MinecraftElement minecraftElement)
+                    || element instanceof io.github.kltyton.kltytonui.element.Slot
+                    || !minecraftElement.isHover) {
+                continue;
+            }
+
+            ItemStack stack = minecraftElement.getTooltipStack();
+            if (stack.isEmpty() || !shouldShowTooltip(stack)) continue;
+            minecraftElement.renderTooltip(guiGraphics, mouseX, mouseY);
+            return;
+        }
+
+        if (hoveredSlot != null && hoveredSlot.isActive() && isSlotPointerInteractable(hoveredSlot)) {
+            ItemStack stack = hoveredSlot.getItem();
+            if (!stack.isEmpty() && shouldShowTooltip(stack)) {
+                guiGraphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+                return;
+            }
+        }
+
+        int slotIndex = findSlotIndexAt(mouseX, mouseY);
+        if (slotIndex < 0 || slotIndex >= menu.slots.size()) return;
+
+        Slot menuSlot = menu.slots.get(slotIndex);
+        if (!menuSlot.isActive()) return;
+        ItemStack stack = menuSlot.getItem();
+        if (stack.isEmpty() || !shouldShowTooltip(stack)) return;
+
+        guiGraphics.setTooltipForNextFrame(font, stack, mouseX, mouseY);
+    }
+
+    private boolean shouldShowTooltip(ItemStack stack) {
+        return menu.getCarried().isEmpty()
+                || stack.getTooltipImage()
+                .map(ClientTooltipComponent::create)
+                .map(ClientTooltipComponent::showTooltipWithItemInHand)
+                .orElse(false);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalScroll, double delta) {
+        if (hasControlDown() && handleViewportZoom(delta > 0)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalScroll, delta);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = SdlKeyMapper.fromSdlScancode(event.key());
+        if (event.hasControlDown()) {
+            if (keyCode == KeyCodes.KEY_EQUAL || keyCode == KeyCodes.KEY_KP_ADD) {
+                return handleViewportZoom(true);
+            }
+            if (keyCode == KeyCodes.KEY_MINUS || keyCode == KeyCodes.KEY_KP_SUBTRACT) {
+                return handleViewportZoom(false);
+            }
+            if (keyCode == KeyCodes.KEY_0 || keyCode == KeyCodes.KEY_KP_0) {
+                return resetViewportZoom();
+            }
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        if (linkedDocument == null) {
+            Size.clearViewportOverride();
+            super.onClose();
+            return;
+        }
+
+        if (linkedDocument.body != null) {
+            Event.triggerSingle(new Event(linkedDocument.body, "unload", false));
+        }
+
+        linkedDocument.remove();
+        io.github.kltyton.kltytonui.render.ScreenDocumentCache.detach(linkedDocument);
+        Size.clearViewportOverride();
+        Cursor.resetToDefault();
+        super.onClose();
+    }
+
+    @Override
+    public void removed() {
+        if (linkedDocument != null) {
+            linkedDocument.remove();
+            io.github.kltyton.kltytonui.render.ScreenDocumentCache.detach(linkedDocument);
+            linkedDocument = null;
+        }
+        if (slotBinder != null) {
+            slotBinder.clear();
+            slotBinder = null;
+        }
+        Size.clearViewportOverride();
+        super.removed();
+    }
+
+    public boolean handleViewportZoom(boolean zoomIn) {
+        if (linkedDocument == null || !linkedDocument.handleViewportZoom(zoomIn)) return false;
+        if (slotBinder != null) {
+            slotBinder.syncAllSlotPositions(linkedDocument, leftPos, topPos, true);
+        }
+        return true;
+    }
+
+    public boolean resetViewportZoom() {
+        if (linkedDocument == null || !linkedDocument.resetViewportZoom()) return false;
+        if (slotBinder != null) {
+            slotBinder.syncAllSlotPositions(linkedDocument, leftPos, topPos, true);
+        }
+        return true;
+    }
+
+    private static boolean hasControlDown() {
+        return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+    }
+}

@@ -12,6 +12,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.DeviceInfo;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -30,6 +31,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.kltyton.kltytonui.render.OutputTargets;
 import io.github.kltyton.kltytonui.render.PipelineCache;
 import io.github.kltyton.kltytonui.render.Base;
+import io.github.kltyton.kltytonui.spi.KuiRenderCapability;
 import io.github.kltyton.kltytonui.spi.KuiRenderService;
 import io.github.kltyton.kltytonui.spi.FboHandle;
 import io.github.kltyton.kltytonui.spi.MeshBuilder;
@@ -254,11 +256,11 @@ public final class RenderService implements KuiRenderService {
     public void clearStencilBuffer() {
         GpuTexture depthTexture = currentDepthTexture();
         if (depthTexture == null || !depthTexture.getFormat().hasStencilAspect()) return;
-        // glClear(GL_STENCIL_BUFFER_BIT) is masked by the GL stencil write mask.
-        // On 26.1 that mask only exists inside render passes (content pipelines
-        // leave it at 0x00), so without forcing it here the clear silently
-        // no-ops and stale mask regions leak into later masks' EQUAL tests.
-        GlStateManager._stencilMask(0xFF);
+        // glClear(GL_STENCIL_BUFFER_BIT) is masked by the GL stencil write mask on OpenGL.
+        // Guard behind GlTexture so non-OpenGL / Vulkan backends never touch raw GL state.
+        if (depthTexture instanceof com.mojang.blaze3d.opengl.GlTexture) {
+            GlStateManager._stencilMask(0xFF);
+        }
         RenderSystem.getDevice().createCommandEncoder().clearStencilTexture(depthTexture, 0);
     }
 
@@ -297,10 +299,39 @@ public final class RenderService implements KuiRenderService {
     @Override
     public String getGLVersionString() {
         try {
-            return GL11.glGetString(GL11.GL_VERSION);
-        } catch (RuntimeException ignored) {
-            return null;
+            GpuDevice device = RenderSystem.tryGetDevice();
+            if (device != null) {
+                DeviceInfo info = device.getDeviceInfo();
+                if (info != null) {
+                    return info.backendName() + " " + info.driverInfo();
+                }
+            }
+        } catch (RuntimeException | LinkageError ignored) {
         }
+        return null;
+    }
+
+    @Override
+    public KuiRenderCapability capabilities() {
+        try {
+            GpuDevice device = RenderSystem.tryGetDevice();
+            if (device != null) {
+                DeviceInfo info = device.getDeviceInfo();
+                if (info != null) {
+                    return new KuiRenderCapability(
+                            info.backendName(),
+                            info.driverInfo(),
+                            true,
+                            true,
+                            supportsStencil(),
+                            usesClipLayers(),
+                            info.isZZeroToOne()
+                    );
+                }
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+        return new KuiRenderCapability("OpenGL", "", true, true, supportsStencil(), usesClipLayers(), false);
     }
 
     @Override

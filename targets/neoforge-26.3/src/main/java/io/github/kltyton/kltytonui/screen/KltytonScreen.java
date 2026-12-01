@@ -1,0 +1,214 @@
+package io.github.kltyton.kltytonui.screen;
+
+import io.github.kltyton.kltytonui.KltytonUI;
+import io.github.kltyton.kltytonui.client.Client;
+import io.github.kltyton.kltytonui.init.Document;
+import io.github.kltyton.kltytonui.event.Event;
+import io.github.kltyton.kltytonui.loader.ClientLoader;
+import io.github.kltyton.kltytonui.spi.KuiKeyService;
+import io.github.kltyton.kltytonui.spi.KuiServices;
+import io.github.kltyton.kltytonui.style.Cursor;
+import io.github.kltyton.kltytonui.layout.Size;
+import io.github.kltyton.kltytonui.viewport.KltytonViewport;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
+import io.github.kltyton.kltytonui.spi.SdlKeyMapper;
+
+import javax.annotation.Nonnull;
+
+/**
+ * Screen hosting a single KUI document.
+ *
+ * <p>26.1 renders screens in two phases: {@link #extractBackground} /
+ * {@link #extractRenderState} only collect render states, and the
+ * {@code GuiRenderer} rasterises them afterwards. KUI's immediate-mode
+ * document drawing therefore does not happen here — {@code Client.drawScreen}
+ * submits a fullscreen Picture-in-Picture state during extraction, and the PIP
+ * renderer rasterises every live document (including the linked one) into the
+ * overlay texture. This class only manages the document lifecycle and input.</p>
+ */
+public class KltytonScreen extends Screen implements KuiLinkedScreen {
+    private final String templatePath;
+    private boolean pauseGame;
+    private boolean showDefaultBackground;
+    private Document linkedDocument;
+    private boolean loggedInitState = false;
+
+    public KltytonScreen(String templatePath) {
+        super(Component.empty());
+        this.templatePath = templatePath;
+    }
+
+    /** Sets whether Minecraft should pause while this screen is open. */
+    public KltytonScreen setPauseGame(boolean pauseGame) {
+        this.pauseGame = pauseGame;
+        return this;
+    }
+
+    /** Sets whether Minecraft's standard screen background should be drawn first. */
+    public KltytonScreen setShowDefaultBackground(boolean showDefaultBackground) {
+        this.showDefaultBackground = showDefaultBackground;
+        return this;
+    }
+
+    public boolean isPauseGame() {
+        return pauseGame;
+    }
+
+    public boolean isShowDefaultBackground() {
+        return showDefaultBackground;
+    }
+
+    public Document getLinkedDocument() {
+        return linkedDocument;
+    }
+
+    static boolean shouldCreateLinkedDocument(boolean hasLinkedDocument, boolean disposed) {
+        return !hasLinkedDocument || disposed;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+
+        boolean hasLinkedDocument = linkedDocument != null;
+        boolean disposed = hasLinkedDocument && linkedDocument.isDisposed();
+        if (shouldCreateLinkedDocument(hasLinkedDocument, disposed)) {
+            if (disposed) io.github.kltyton.kltytonui.render.ScreenDocumentCache.detach(linkedDocument);
+            linkedDocument = Document.createForScreen(templatePath);
+            if (linkedDocument != null) {
+                io.github.kltyton.kltytonui.render.ScreenDocumentCache.attach(linkedDocument);
+                linkedDocument.applyViewport(false);
+            }
+        }
+        if (!loggedInitState) {
+            loggedInitState = true;
+            KltytonViewport viewport = currentViewport();
+            KltytonUI.LOGGER.info(
+                    "[KUI Screen] init path={} viewport={}x{} doc={} body={} paintList={}",
+                    templatePath,
+                    viewport.layoutWidth(),
+                    viewport.layoutHeight(),
+                    linkedDocument == null ? "<null>" : linkedDocument.getUuid(),
+                    linkedDocument == null || linkedDocument.body == null ? "<null>" : linkedDocument.body.tagName,
+                    linkedDocument == null ? -1 : linkedDocument.getPaintList().size()
+            );
+        }
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        super.resize(width, height);
+        if (linkedDocument != null) {
+            linkedDocument.applyViewport(true);
+        }
+    }
+
+    /**
+     * In 26.1 the render pipeline calls {@link #extractBackground} before
+     * {@link #extractRenderState}, so gate the default background here instead
+     * of inside the render method.
+     */
+    @Override
+    public void extractBackground(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        if (showDefaultBackground) {
+            super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
+        }
+    }
+
+    @Override
+    public void extractRenderState(@Nonnull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        // KuiLinkedScreens submit the UI PIP state themselves (above the
+        // vanilla background, below extractor-drawn content); Client.drawScreen
+        // skips its own submission for them and only adds the pseudo-cursor.
+        io.github.kltyton.kltytonui.client.gui.KltytonGuiLayers.submitUi(guiGraphics);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalScroll, double delta) {
+        if (hasControlDown() && handleViewportZoom(delta > 0)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalScroll, delta);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = SdlKeyMapper.fromSdlScancode(event.key());
+        if (KuiKeyService.matches(keyCode, KuiServices.keys().reloadKey())) {
+            ClientLoader.reload();
+            return true;
+        }
+        if (event.hasControlDown()) {
+            if (keyCode == KeyCodes.KEY_EQUAL || keyCode == KeyCodes.KEY_KP_ADD) {
+                return handleViewportZoom(true);
+            }
+            if (keyCode == KeyCodes.KEY_MINUS || keyCode == KeyCodes.KEY_KP_SUBTRACT) {
+                return handleViewportZoom(false);
+            }
+            if (keyCode == KeyCodes.KEY_0 || keyCode == KeyCodes.KEY_KP_0) {
+                return resetViewportZoom();
+            }
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        removeLinkedDocument();
+        Size.clearViewportOverride();
+        Cursor.resetToDefault();
+        super.onClose();
+    }
+
+    @Override
+    public void removed() {
+        removeLinkedDocument();
+        Size.clearViewportOverride();
+        super.removed();
+    }
+
+    private void removeLinkedDocument() {
+        Document document = linkedDocument;
+        if (document == null) return;
+        try {
+            if (!document.isDisposed()) {
+                if (document.body != null) {
+                    Event.triggerSingle(new Event(document.body, "unload", false));
+                }
+                document.remove();
+            }
+        } finally {
+            io.github.kltyton.kltytonui.render.ScreenDocumentCache.detach(document);
+            linkedDocument = null;
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return pauseGame;
+    }
+
+    public boolean handleViewportZoom(boolean zoomIn) {
+        return linkedDocument != null && linkedDocument.handleViewportZoom(zoomIn);
+    }
+
+    public boolean resetViewportZoom() {
+        return linkedDocument != null && linkedDocument.resetViewportZoom();
+    }
+
+    private KltytonViewport currentViewport() {
+        return linkedDocument == null ? new KltytonViewport(1, 1, 1.0f, 1.0d) : linkedDocument.getViewport();
+    }
+
+    private static boolean hasControlDown() {
+        return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+    }
+}

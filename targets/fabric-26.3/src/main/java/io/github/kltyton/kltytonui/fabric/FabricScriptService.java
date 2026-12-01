@@ -1,0 +1,23 @@
+package io.github.kltyton.kltytonui.fabric;
+
+import io.github.kltyton.kltytonui.event.Event;
+import io.github.kltyton.kltytonui.init.Document;
+import io.github.kltyton.kltytonui.script.neon.NeonPageRuntime;
+import io.github.kltyton.kltytonui.spi.KuiScriptService;
+
+import java.util.function.Consumer;
+
+/** Fabric JavaScript bridge for page scripts on NeonJS. */
+public final class FabricScriptService implements KuiScriptService {
+    public static final FabricScriptService INSTANCE = new FabricScriptService();
+    private FabricScriptService() { }
+    public void eval(String code, Event event, String source) { NeonPageRuntime.eval(code, event, source); }
+    public void evalGlobal(String code, String documentUuid) { NeonPageRuntime.evalGlobal(code, documentUuid); }
+    public void reload() { NeonPageRuntime.reload(); }
+    public void warmUp() { NeonPageRuntime.warmUp(); }
+    public void releaseDocument(Document document) { NeonPageRuntime.release(document); }
+    public Object wrapHostObject(Object value) { return NeonPageRuntime.wrapHostValue(value); }
+    public Consumer<Object> createCallback(Object callback) { return NeonPageRuntime.createCallback(callback); }
+    @Override
+    public Object callbackIdentity(Object callback) { return NeonPageRuntime.callbackIdentity(callback); }
+}

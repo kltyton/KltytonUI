@@ -2,6 +2,7 @@ package io.github.kltyton.kltytonui.init;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.kltyton.kltytonui.element.ContentEditable;
+import io.github.kltyton.kltytonui.element.Img;
 import io.github.kltyton.kltytonui.element.RichText;
 import io.github.kltyton.kltytonui.element.Svg;
 import io.github.kltyton.kltytonui.layout.Box;
@@ -721,6 +722,7 @@ public class Element extends Node {
         Style style = new Style();
         style.applyUserAgentDefaults(this);
         Svg.applyPresentationAttributes(this, style);
+        Img.applyPresentationAttributes(this, style);
         style.mergeCascade(cssCache, getAttribute("style"));
         cascadedStyle = style;
         return style;

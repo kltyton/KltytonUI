@@ -62,6 +62,8 @@ public final class PoseMatrices {
 
     /** 左乘一个旋转（当前 pose 的模型矩阵与法线矩阵同时更新）。 */
     public static void mulPose(PoseStack poseStack, Quaternionf quaternion) {
-        poseStack.mulPose(quaternion);
+        PoseStack.Pose last = poseStack.last();
+        last.pose().rotate(quaternion);
+        last.normal().rotate(quaternion);
     }
 }

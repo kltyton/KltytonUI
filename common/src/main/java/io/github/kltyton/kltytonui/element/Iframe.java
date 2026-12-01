@@ -23,7 +23,7 @@ import io.github.kltyton.kltytonui.spi.KuiServices;
 import io.github.kltyton.kltytonui.spi.KuiWebViewService;
 import io.github.kltyton.kltytonui.spi.TextureKey;
 import io.github.kltyton.kltytonui.webview.FrameUpdateChannel;
-import org.lwjgl.glfw.GLFW;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -798,13 +798,13 @@ public class Iframe extends Element {
     private static int modifiersOf(MouseEvent mouse) {
         int modifiers = 0;
         if (mouse.shiftKey) {
-            modifiers |= GLFW.GLFW_MOD_SHIFT;
+            modifiers |= KeyCodes.MOD_SHIFT;
         }
         if (mouse.controlKey) {
-            modifiers |= GLFW.GLFW_MOD_CONTROL;
+            modifiers |= KeyCodes.MOD_CONTROL;
         }
         if (mouse.altKey) {
-            modifiers |= GLFW.GLFW_MOD_ALT;
+            modifiers |= KeyCodes.MOD_ALT;
         }
         return modifiers;
     }

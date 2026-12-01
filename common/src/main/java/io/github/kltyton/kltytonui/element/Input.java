@@ -22,7 +22,7 @@ import io.github.kltyton.kltytonui.style.Interaction;
 import io.github.kltyton.kltytonui.ui.ColorPicker;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import io.github.kltyton.kltytonui.spi.PlatformWindowBridge;
 
 import java.util.Objects;
 import java.util.Locale;
@@ -198,10 +198,8 @@ public class Input extends AbstractText {
         String accept = getAttribute("accept");
         String pattern = resolveFilePattern(accept);
         String description = "*.html".equals(pattern) ? "HTML files" : "Files";
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            PointerBuffer filters = stack.mallocPointer(1);
-            filters.put(stack.UTF8(pattern)).flip();
-            String selected = TinyFileDialogs.tinyfd_openFileDialog("Choose file", "", filters, description, isMultiple());
+        try {
+            String selected = PlatformWindowBridge.openFileDialog("Choose file", pattern, description, isMultiple());
             if (selected == null || selected.isBlank()) return;
             ArrayList<String> files = new ArrayList<>();
             for (String path : selected.split("[\\r\\n;]+")) {
@@ -731,15 +729,15 @@ public class Input extends AbstractText {
     public boolean handleRangeKey(int key) {
         if (getMode() == Mode.NUMBER) {
             if (isDisabled() || hasAttribute("readonly")) return false;
-            boolean down = key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
-            boolean up = key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP;
+            boolean down = key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_LEFT || key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_DOWN;
+            boolean up = key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_RIGHT || key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_UP;
             if (!down && !up) return false;
             adjustNumber(up ? 1 : -1);
             return true;
         }
         if (getMode() != Mode.RANGE || isDisabled()) return false;
-        String type = key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN ? "down" :
-                (key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP ? "up" : "");
+        String type = key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_LEFT || key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_DOWN ? "down" :
+                (key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_RIGHT || key == io.github.kltyton.kltytonui.spi.KeyCodes.KEY_UP ? "up" : "");
         if (type.isEmpty()) return false;
         double current = getValueAsNumber();
         if (!Double.isFinite(current)) current = rangeMin();

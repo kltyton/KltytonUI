@@ -584,8 +584,10 @@ class DevToolsTest {
         FrameTaskScheduler.tick();
         commitTool(tool);
         MouseEvent.tiggerEvent(mouseEvent("mouseup", screen, 0, 0), tool);
-        FrameTaskScheduler.tick();
-        commitTool(tool);
+        for (int frame = 0; frame < 8; frame++) {
+            FrameTaskScheduler.tick();
+            commitTool(tool);
+        }
     }
 
     private static MouseEvent mouseEvent(String type, Position position, int button, int buttons) {

@@ -1,0 +1,210 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+    id 'me.modmuss50.mod-publish-plugin' version '2.1.1'
+}
+
+def properties = new Properties()
+file('../../gradle.properties').withInputStream { properties.load(it) }
+file('gradle.properties').withInputStream { properties.load(it) }
+properties.each { key, value -> ext.set(key.toString(), value.toString()) }
+
+group = mod_group_id
+version = mod_version
+
+jar {
+    manifest.attributes(["Automatic-Module-Name": "kltytonui"])
+}
+
+base {
+    archivesName = "${mod_name}-neoforge-26.3"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+
+// common/ is a shared source tree that also compiles standalone
+// (`gradlew -p common build`, see common/build.gradle). It has no references to
+// loader classes, so it can be compiled into this target by source-set sharing.
+sourceSets {
+    main {
+        // Filter the legacy 1.20 network tree out of common for this target;
+        // this target supplies the 26.2 OELib network implementation.
+        java.srcDir "$buildDir/generated/common-main"
+        resources.srcDir '../../common/src/main/resources'
+    }
+    test {
+        java.srcDir '../../common/src/test/java'
+        resources.srcDir '../../common/src/test/resources'
+    }
+}
+
+tasks.register('prepareCommonSources', Sync) {
+    from('../../common/src/minecraft-26.3/java')
+    from('../../common/src/minecraft-26/java')
+    from('../../common/src/client/java') {
+        exclude 'io/github/kltyton/kltytonui/chunkmap/KuiMapDepthTarget.java'
+    }
+    from('../../common/src/main/java') {
+        exclude 'io/github/kltyton/kltytonui/network/**'
+        // KeyboardHandler#charTyped 使用 26.x 专用签名，
+        // 该 target 提供自己的 CommonKeyboardHandlerMixin（见 src/main/java）。
+        exclude 'io/github/kltyton/kltytonui/mixin/CommonKeyboardHandlerMixin.java'
+        exclude 'io/github/kltyton/kltytonui/client/CursorReleaseController.java'
+        exclude 'io/github/kltyton/kltytonui/dev/devtools/DevToolsController.java'
+        exclude 'io/github/kltyton/kltytonui/util/kjs/KltytonUIClientUtil.java'
+        // 26.3 迁移至 SDL3，GLFW 桥接由 common/src/minecraft-26.3/java 替换。
+        exclude 'io/github/kltyton/kltytonui/spi/PlatformWindowBridge.java'
+        exclude 'io/github/kltyton/kltytonui/spi/PhysicalKeyState.java'
+    }
+    into "$buildDir/generated/common-main"
+}
+tasks.named('compileJava').configure { dependsOn 'prepareCommonSources' }
+
+tasks.named('processResources', ProcessResources).configure {
+    eachFile { details ->
+        if (details.path == 'pack.mcmeta'
+                && details.file.canonicalPath.startsWith(file('../../common/src/main/resources').canonicalPath)) {
+            details.exclude()
+        }
+    }
+}
+
+neoForge {
+    version = neoforge_263_version
+
+    runs {
+        client {
+            client()
+            gameDirectory = file('run')
+            // Render smoke test: `./gradlew -p targets/neoforge-26.2 runClient -PauiSelfTest`
+            // auto-opens the resource manager, validates it, screenshots the main
+            // target to run/kui-selftest.png, writes run/kui-selftest-result.txt and exits.
+            // Optional: `-PauiSelfTestScenario=metaDialog` additionally opens DevTools on
+            // the resource manager and clicks the title-bar meta button, so the
+            // screenshot shows the meta dialog with its dimmed backdrop.
+            if (project.hasProperty('kuiSelfTest')) {
+                systemProperty 'kltytonui.clientSelfTest', 'true'
+                systemProperty 'kltytonui.clientSelfTest.exitOnFinish',
+                        project.hasProperty('kuiSelfTestKeepOpen') ? 'false' : 'true'
+                systemProperty 'kltytonui.clientSelfTest.resultFile', project.hasProperty('kuiSelfTestResultFile')
+                        ? project.property('kuiSelfTestResultFile').toString() : file('run/kui-selftest-result.txt').absolutePath
+                systemProperty 'kltytonui.clientSelfTest.screenshotFile', project.hasProperty('kuiSelfTestScreenshotFile')
+                        ? project.property('kuiSelfTestScreenshotFile').toString() : file('run/kui-selftest.png').absolutePath
+                if (project.hasProperty('kuiSelfTestScenario')) {
+                    systemProperty 'kltytonui.clientSelfTest.scenario', project.property('kuiSelfTestScenario').toString()
+                }
+                if (project.hasProperty('kuiSelfTestScrollY')) {
+                    systemProperty 'kltytonui.clientSelfTest.scrollY', project.property('kuiSelfTestScrollY').toString()
+                }
+                if (project.hasProperty('kuiSelfTestWidth') && project.hasProperty('kuiSelfTestHeight')) {
+                    programArgument '--width'
+                    programArgument project.property('kuiSelfTestWidth').toString()
+                    programArgument '--height'
+                    programArgument project.property('kuiSelfTestHeight').toString()
+                }
+            }
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    mavenLocal()
+    maven {
+        name = "JitPack"
+        url = "https://jitpack.io"
+        content {
+            includeGroup "com.github.rtyley"
+        }
+    }
+    maven {
+        name = "Curse Maven"
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeGroup "maven.modrinth"
+        }
+    }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+}
+
+tasks.named('sourcesJar', Jar).configure {
+    dependsOn 'prepareCommonSources'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // This runtime uses named Mixin targets rather than a legacy refmap.
+    def excludedMixinRefmap = '"refmap":'
+    inputs.property('excludedMixinRefmap', excludedMixinRefmap)
+    filesMatching('kltytonui.mixins.json') {
+        filter { line -> line.contains(excludedMixinRefmap) ? null : line }
+    }
+    def replaceProperties = [
+            minecraft_version: neoforge_263_minecraft_version,
+            neoforge_version: neoforge_263_version,
+            neoforge_version_range: neoforge_263_version_range,
+            mod_id: mod_id,
+            mod_name: mod_name,
+            mod_license: mod_license,
+            mod_version: mod_version,
+            mod_authors: mod_authors,
+            mod_description: mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// Resolvable view of the NeoForge/Minecraft runtime for the unit-test worker.
+// modDevRuntimeDependencies itself is non-resolvable (canBeResolved=false), so
+// extend it, mirroring the forge-1.20.1 and neoforge-1.21.1 targets.
+configurations {
+    kuiTestModRuntime {
+        canBeConsumed = false
+        canBeResolved = true
+        extendsFrom modDevRuntimeDependencies
+    }
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    // common/ main code links against Minecraft/NeoForge classes (e.g.
+    // KltytonUI.LOGGER -> LogUtils), so the unit-test worker needs the mod
+    // runtime on its classpath.
+    classpath += configurations.kuiTestModRuntime
+}
+
+apply from: file('../../gradle/target-conventions/neon.gradle')
+apply from: file('../../gradle/target-conventions/publish.gradle')

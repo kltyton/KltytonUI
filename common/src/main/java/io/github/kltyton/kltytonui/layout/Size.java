@@ -404,8 +404,12 @@ public record Size(double width, double height) {
             }
         }
         Double ratio = parseAspectRatio(style.aspectRatio);
-        if (ratio == null && element instanceof Img image && image.getNaturalWidth() > 0 && image.getNaturalHeight() > 0) {
-            ratio = (double) image.getNaturalWidth() / image.getNaturalHeight();
+        if (ratio == null && element instanceof Img image) {
+            if (image.getNaturalWidth() > 0 && image.getNaturalHeight() > 0) {
+                ratio = (double) image.getNaturalWidth() / image.getNaturalHeight();
+            } else {
+                ratio = image.getHtmlAspectRatio();
+            }
         }
         if (widthAuto && ratio != null && ratio > 0) {
             Double parentHeight = positioned ? getContainingBlockPaddingBoxHeight(element)
@@ -633,9 +637,12 @@ public record Size(double width, double height) {
         }
 
         Double aspectRatio = parseAspectRatio(style.aspectRatio);
-        if (aspectRatio == null && element instanceof Img image
-                && image.getNaturalWidth() > 0 && image.getNaturalHeight() > 0) {
-            aspectRatio = (double) image.getNaturalWidth() / image.getNaturalHeight();
+        if (aspectRatio == null && element instanceof Img image) {
+            if (image.getNaturalWidth() > 0 && image.getNaturalHeight() > 0) {
+                aspectRatio = (double) image.getNaturalWidth() / image.getNaturalHeight();
+            } else {
+                aspectRatio = image.getHtmlAspectRatio();
+            }
         }
         if (aspectRatio != null && aspectRatio > 0) {
             if (widthDefinite && unsetHeight) {

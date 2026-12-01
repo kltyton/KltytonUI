@@ -2,7 +2,7 @@ package io.github.kltyton.kltytonui.webview;
 
 import io.github.kltyton.kltytonui.spi.KuiServices;
 import io.github.kltyton.kltytonui.spi.KuiWebViewService;
-import org.lwjgl.glfw.GLFW;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -366,10 +366,10 @@ public final class NativeWebViewService implements KuiWebViewService {
 
         private static int modifierKeys(int glfwModifiers) {
             int keys = 0;
-            if ((glfwModifiers & GLFW.GLFW_MOD_SHIFT) != 0) {
+            if ((glfwModifiers & KeyCodes.MOD_SHIFT) != 0) {
                 keys |= VK_SHIFT;
             }
-            if ((glfwModifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+            if ((glfwModifiers & KeyCodes.MOD_CONTROL) != 0) {
                 keys |= VK_CONTROL;
             }
             return keys;

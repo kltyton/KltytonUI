@@ -40,9 +40,14 @@ public final class NeonHostConverter implements ContextGate {
     }
 
     public static HostAccess hostAccess() {
-        return HostAccess.builder(HostAccess.Level.ALL).defaultDenyList(false).allowLookup(name -> true)
+        return HostAccess.builder(HostAccess.Level.ALL)
+                .defaultDenyList(true)
+                .allowLookup(NeonSecurityPolicy::isClassAllowed)
+                .filterClasses(NeonSecurityPolicy::isClassAccessible)
                 .filterMembers(member -> !(member instanceof AnnotatedElement annotated
-                        && annotated.isAnnotationPresent(HideFromScript.class))).build();
+                        && annotated.isAnnotationPresent(HideFromScript.class))
+                        && NeonSecurityPolicy.isMemberAllowed(member))
+                .build();
     }
 
     @Override public <R> R enter(Supplier<? extends R> block) {
@@ -223,6 +228,9 @@ public final class NeonHostConverter implements ContextGate {
 
     public NeonValue undefinedValue() { return engine.value(Undefined.INSTANCE); }
     private static Class<?> loadClass(String name) throws ClassNotFoundException {
+        if (!NeonSecurityPolicy.isClassAllowed(name)) {
+            throw new SecurityException("Blocked by KUI NeonJS security policy: " + name);
+        }
         return HostBridge.classForName(name, NeonHostConverter.class.getClassLoader());
     }
     NeonValue classReflection(Object target) {
@@ -233,6 +241,13 @@ public final class NeonHostConverter implements ContextGate {
     }
     NeonValue invokeArgs(NeonValue function, Object receiver, Object[] values) {
         return NeonPageRuntime.activeDocument().bindings().invokeArgs(function, receiver, values);
+    }
+    public void evictOwner(NeonDocumentRuntime owner) {
+        if (owner != null) {
+            callbacks.keySet().removeIf(key -> key.owner() == owner);
+            interfaces.keySet().removeIf(key -> key.owner() == owner);
+        }
+        prune();
     }
     public void prune() {
         callbacks.values().removeIf(reference -> reference.get() == null);

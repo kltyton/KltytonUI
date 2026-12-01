@@ -1,7 +1,5 @@
 package io.github.kltyton.kltytonui.spi;
 
-import org.lwjgl.glfw.GLFW;
-
 /**
  * Loader-side keybinding access.
  *
@@ -44,8 +42,8 @@ public interface KuiKeyService {
      * @param boundKey the shortcut's current binding, or {@code -1} when unbound
      */
     static boolean matches(int eventKey, int boundKey) {
-        return eventKey != GLFW.GLFW_KEY_UNKNOWN
-                && boundKey != GLFW.GLFW_KEY_UNKNOWN
+        return eventKey != KeyCodes.KEY_UNKNOWN
+                && boundKey != KeyCodes.KEY_UNKNOWN
                 && eventKey == boundKey;
     }
 }

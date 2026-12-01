@@ -3,6 +3,7 @@ package io.github.kltyton.kltytonui;
 import com.mojang.logging.LogUtils;
 import io.github.kltyton.kltytonui.init.Document;
 import io.github.kltyton.kltytonui.init.Window;
+import io.github.kltyton.kltytonui.script.host.HideFromScript;
 import io.github.kltyton.kltytonui.spi.KuiPendingMenu;
 import io.github.kltyton.kltytonui.spi.KuiServices;
 import io.github.kltyton.kltytonui.world.WorldWindow;
@@ -86,6 +87,7 @@ public final class KltytonUI {
      * @param templatePath 模板路径
      * @return 待绑定的菜单对象，调用 {@code .bind()} 后立即打开
      */
+    @HideFromScript
     public static KuiPendingMenu menu(ServerPlayer player, String templatePath) {
         return KuiServices.network().pendingMenu(player, templatePath);
     }

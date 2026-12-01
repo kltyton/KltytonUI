@@ -59,7 +59,10 @@ public final class NeonEngine {
                 } finally {
                     depth--;
                     touched.clear();
-                    for (NeonDocumentRuntime page : new ArrayList<>(retired)) page.closeRealm();
+                    for (NeonDocumentRuntime page : new ArrayList<>(retired)) {
+                        page.closeRealm();
+                        if (converter != null) converter.evictOwner(page);
+                    }
                     retired.clear();
                     if (closed) closeContext();
                 }
@@ -141,7 +144,11 @@ public final class NeonEngine {
                 entered[0] = true;
                 if (context != current) return null;
                 retired.add(page);
-                if (depth == 0) { page.closeRealm(); retired.remove(page); }
+                if (depth == 0) {
+                    page.closeRealm();
+                    if (converter != null) converter.evictOwner(page);
+                    retired.remove(page);
+                }
                 return null;
             });
         } catch (IllegalStateException failure) {

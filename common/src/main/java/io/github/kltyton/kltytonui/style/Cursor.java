@@ -3,7 +3,9 @@ package io.github.kltyton.kltytonui.style;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.kltyton.kltytonui.init.Document;
 import io.github.kltyton.kltytonui.init.Element;
+import io.github.kltyton.kltytonui.spi.KeyCodes;
 import io.github.kltyton.kltytonui.spi.KuiServices;
+import io.github.kltyton.kltytonui.spi.PlatformWindowBridge;
 import io.github.kltyton.kltytonui.loader.Loader;
 import io.github.kltyton.kltytonui.layout.Position;
 import io.github.kltyton.kltytonui.render.Base;
@@ -13,7 +15,6 @@ import io.github.kltyton.kltytonui.resource.Image;
 import io.github.kltyton.kltytonui.resource.async.image.ImageAsyncHandler;
 import io.github.kltyton.kltytonui.resource.async.image.ImageHandle;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.List;
@@ -23,38 +24,10 @@ import io.github.kltyton.kltytonui.task.AbstractAsyncHandler;
 import io.github.kltyton.kltytonui.parser.CSS;
 
 public class Cursor {
-    /**
-     * GLFW 的「西北-东南双向箭头」标准光标。
-     *
-     * <p>这个常量在 GLFW 3.4 才加入，LWJGL 3.3.1 起才暴露成 {@code GLFW.GLFW_RESIZE_NWSE_CURSOR}；
-     * 1.18.2 用的 LWJGL 3.2.2 没有该字段，所以这里按它的字面值定义，取值与高版本一致。</p>
-     */
-    private static final int GLFW_RESIZE_NWSE_CURSOR = 0x00036007;
-    private static final Map<Integer, Long> STANDARD = new HashMap<>();
-    private static boolean initialized = false;
-    private static long currentHandle = 0L;
-    private static boolean systemCursorHidden = false;
     private static CursorUrlSpec pseudoCursorSpec = null;
 
     public static void init() {
-        if (initialized) return;
-        initialized = true;
-
-        put(GLFW.GLFW_ARROW_CURSOR);
-        put(GLFW.GLFW_IBEAM_CURSOR);
-        put(GLFW.GLFW_CROSSHAIR_CURSOR);
-        put(GLFW.GLFW_HAND_CURSOR);
-        put(GLFW.GLFW_HRESIZE_CURSOR);
-        put(GLFW.GLFW_VRESIZE_CURSOR);
-    }
-
-    private static void put(int shape) {
-        long handle = 0L;
-        try {
-            handle = GLFW.glfwCreateStandardCursor(shape);
-        } catch (Throwable ignored) {
-        }
-        STANDARD.put(shape, handle);
+        PlatformWindowBridge.initCursors();
     }
 
     public static void applyCssCursor(String cssValue) {
@@ -84,16 +57,13 @@ public class Cursor {
             } else {
                 // 图片未就绪时回退默认箭头，避免暂时无光标。
                 disablePseudoCursor();
-                setWindowCursor(STANDARD.getOrDefault(GLFW.GLFW_ARROW_CURSOR, 0L));
+                PlatformWindowBridge.setStandardCursor(KeyCodes.StandardCursor.ARROW);
             }
             return;
         }
 
         disablePseudoCursor();
-        int shape = mapCssToStandardCursor(cssValue);
-        long handle = STANDARD.getOrDefault(shape, STANDARD.getOrDefault(GLFW.GLFW_ARROW_CURSOR, 0L));
-        if (handle == 0L) return;
-        setWindowCursor(handle);
+        PlatformWindowBridge.setStandardCursor(mapCssToStandardCursor(cssValue));
     }
 
     public static void resetToDefault() {
@@ -207,43 +177,22 @@ public class Cursor {
     }
 
     private static void setSystemCursorHidden(boolean hidden) {
-        if (systemCursorHidden == hidden) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.getWindow() == null) return;
-
-        long window = KuiServices.client().getWindowHandle();
-        if (window == 0L) return;
-
-        GLFW.glfwSetInputMode(window, GLFW.GLFW_CURSOR, hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
-        systemCursorHidden = hidden;
+        PlatformWindowBridge.setSystemCursorHidden(hidden);
     }
 
-    private static void setWindowCursor(long handle) {
-        if (handle == 0L || handle == currentHandle) return;
-        currentHandle = handle;
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.getWindow() == null) return;
-
-        long window = KuiServices.client().getWindowHandle();
-        if (window == 0L) return;
-
-        GLFW.glfwSetCursor(window, handle);
-    }
-
-    private static int mapCssToStandardCursor(String v) {
-        if (v == null) return GLFW.GLFW_ARROW_CURSOR;
+    private static KeyCodes.StandardCursor mapCssToStandardCursor(String v) {
+        if (v == null) return KeyCodes.StandardCursor.ARROW;
         v = v.trim().toLowerCase(Locale.ROOT);
 
         return switch (v) {
-            case "auto", "default" -> GLFW.GLFW_ARROW_CURSOR;
-            case "pointer" -> GLFW.GLFW_HAND_CURSOR;
-            case "text" -> GLFW.GLFW_IBEAM_CURSOR;
-            case "crosshair" -> GLFW.GLFW_CROSSHAIR_CURSOR;
-            case "ew-resize" -> GLFW.GLFW_HRESIZE_CURSOR;
-            case "ns-resize" -> GLFW.GLFW_VRESIZE_CURSOR;
-            case "se-resize", "nwse-resize" -> GLFW_RESIZE_NWSE_CURSOR;
-            default -> GLFW.GLFW_ARROW_CURSOR;
+            case "auto", "default" -> KeyCodes.StandardCursor.ARROW;
+            case "pointer" -> KeyCodes.StandardCursor.POINTER;
+            case "text" -> KeyCodes.StandardCursor.IBEAM;
+            case "crosshair" -> KeyCodes.StandardCursor.CROSSHAIR;
+            case "ew-resize" -> KeyCodes.StandardCursor.RESIZE_EW;
+            case "ns-resize" -> KeyCodes.StandardCursor.RESIZE_NS;
+            case "se-resize", "nwse-resize" -> KeyCodes.StandardCursor.RESIZE_NWSE;
+            default -> KeyCodes.StandardCursor.ARROW;
         };
     }
 
