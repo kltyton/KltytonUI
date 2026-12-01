@@ -164,6 +164,15 @@ public class Rect {
     }
 
     public void drawBorder(PoseStack poseStack) {
+        if (box.borderImage != null && WorldWindowRenderContext.shouldRenderBackgroundDetails()) {
+            if (element.getComputedStyle().clipsOverflow()) {
+                if (drawBorderImage(poseStack, true, false)) return;
+            } else if (box.borderImage.gradient != null
+                    || ImageDrawer.isTextureReady(borderImagePath(), element)) {
+                return;
+            }
+        }
+
         Box.SideBorder topBorder = box.getBorderTopSide();
         Box.SideBorder rightBorder = box.getBorderRightSide();
         Box.SideBorder bottomBorder = box.getBorderBottomSide();
@@ -199,20 +208,36 @@ public class Rect {
         } else {
             Graph.drawComplexRoundedBorder(PoseMatrices.of(poseStack), (float) x, (float) y, (float) w, (float) h, radii, borders, colors);
         }
+    }
 
-        if (box.borderImage != null && WorldWindowRenderContext.shouldRenderBackgroundDetails()) {
-            if (box.borderImage.gradient != null) {
-                Graph.drawUnifiedRoundedRect(PoseMatrices.of(poseStack),
-                        (float) x, (float) y, (float) w, (float) h,
-                        radii, box.borderImage.gradient);
-            }
-            Position p = position.add(new Position(box.getMarginLeft(), box.getMarginTop()));
-            Size s = getShadowSize();
-            String path = Loader.resolve(documentPath, box.borderImage.source);
-            Base.commitDraws();
-            ImageDrawer.drawNineSlice(poseStack, path, (int) p.x, (int) p.y, (int) s.width(), (int) s.height(), box.borderImage, element);
-            return;
+    private boolean drawBorderImage(PoseStack poseStack, boolean drawFrame, boolean drawCenter) {
+        boolean gradient = drawFrame && box.borderImage.gradient != null;
+        double x = position.x + box.getMarginLeft();
+        double y = position.y + box.getMarginTop();
+        double w = elementSize.width();
+        double h = elementSize.height();
+        if (gradient) {
+            Graph.beginBatch();
+            float[] radii = box.getCalculatedRadii((float) w, (float) h, 0);
+            Graph.drawUnifiedRoundedRect(PoseMatrices.of(poseStack),
+                    (float) x, (float) y, (float) w, (float) h,
+                    radii, box.borderImage.gradient);
         }
+        String path = borderImagePath();
+        if (!ImageDrawer.isTextureReady(path, element)) return gradient;
+        Position p = position.add(new Position(box.getMarginLeft(), box.getMarginTop()));
+        Size s = getShadowSize();
+        Base.commitDraws();
+        ImageDrawer.drawNineSlice(poseStack, path, (int) p.x, (int) p.y,
+                (int) s.width(), (int) s.height(), box.borderImage, element, drawFrame, drawCenter);
+        ImageDrawer.flushBatch();
+        return true;
+    }
+
+    private String borderImagePath() {
+        String source = box.borderImage.source;
+        return source == null || source.isBlank() || "none".equalsIgnoreCase(source)
+                ? null : Loader.resolve(documentPath, source);
     }
 
     public void drawOutline(PoseStack poseStack) {
@@ -378,6 +403,13 @@ public class Rect {
     public void drawBody(PoseStack poseStack) {
         drawBody(poseStack, getBodyRectSize());
         if (WorldWindowRenderContext.shouldRenderEffects()) drawInsetShadow(poseStack);
+        if (box.borderImage != null && WorldWindowRenderContext.shouldRenderBackgroundDetails()) {
+            if (!element.getComputedStyle().clipsOverflow()) {
+                drawBorderImage(poseStack, true, true);
+            } else if (box.borderImage.fill) {
+                drawBorderImage(poseStack, false, true);
+            }
+        }
     }
 
     public void drawBody(PoseStack poseStack, Size s) {

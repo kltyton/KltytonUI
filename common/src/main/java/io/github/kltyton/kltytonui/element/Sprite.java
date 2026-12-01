@@ -44,7 +44,7 @@ public class Sprite extends Div {
     private final Set<String> invalidMetricsWarnings = new HashSet<>();
 
     public Sprite(Document document) {
-        super(document);
+        super(document, TAG_NAME);
     }
 
     @Override

@@ -109,6 +109,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     public String borderLeft = "unset";
     public String borderRight = "unset";
     public String borderWidth = "unset";
+    public String borderStyle = "unset";
     public String borderColor = "unset";
     public String borderRadius = "unset";
 
@@ -497,7 +498,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
      */
     private static final Set<String> SHORTHAND_PROPERTIES = Set.of(
             "background", "font", "mask", "flex", "gap", "inset", "margin", "padding", "border",
-            "border-width", "border-color", "animation", "transition", "rotate", "overflow", "visibility", "outline",
+            "border-width", "border-style", "border-color", "animation", "transition", "rotate", "overflow", "visibility", "outline",
             "grid", "grid-template", "grid-row", "grid-column", "grid-area", "place-items", "place-self", "place-content",
             "inset-inline", "inset-block", "inset-inline-start", "inset-inline-end",
             "inset-block-start", "inset-block-end", "padding-inline", "padding-block",
@@ -617,16 +618,24 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
             ShorthandParser.applyBorderWidth(this, value);
             return;
         }
+        if ("borderStyle".equals(styleName)) {
+            ShorthandParser.applyBorderStyle(this, value);
+            return;
+        }
         if ("borderColor".equals(styleName)) {
             ShorthandParser.applyBorderColor(this, value);
             return;
         }
-        if (styleName.startsWith("border") && styleName.endsWith("Width")) {
-            ShorthandParser.applyBorderSidePart(this, styleName, value, true);
+        if (ShorthandParser.isBorderSidePart(styleName, ShorthandParser.BorderPart.WIDTH)) {
+            ShorthandParser.applyBorderSidePart(this, styleName, value, ShorthandParser.BorderPart.WIDTH);
             return;
         }
-        if (styleName.startsWith("border") && styleName.endsWith("Color")) {
-            ShorthandParser.applyBorderSidePart(this, styleName, value, false);
+        if (ShorthandParser.isBorderSidePart(styleName, ShorthandParser.BorderPart.STYLE)) {
+            ShorthandParser.applyBorderSidePart(this, styleName, value, ShorthandParser.BorderPart.STYLE);
+            return;
+        }
+        if (ShorthandParser.isBorderSidePart(styleName, ShorthandParser.BorderPart.COLOR)) {
+            ShorthandParser.applyBorderSidePart(this, styleName, value, ShorthandParser.BorderPart.COLOR);
             return;
         }
         if ("transition".equals(styleName)) {

@@ -1300,7 +1300,7 @@ public class Document implements io.github.kltyton.kltytonui.script.host.KuiScri
     }
 
     public Element createElement(String tagName) {
-        return new Element(this, tagName);
+        return createElementForScript(tagName);
     }
 
     public io.github.kltyton.kltytonui.element.Canvas createCanvas() {
