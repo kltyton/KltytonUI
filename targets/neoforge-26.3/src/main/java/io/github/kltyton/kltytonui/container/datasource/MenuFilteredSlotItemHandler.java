@@ -9,12 +9,12 @@ import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 /**
  * 可在菜单打开后安装服务端过滤器的 NeoForge 26.3 物品槽。
  *
- * <p>对于非 {@code ItemStacksResourceHandler} 的通用 {@link ResourceHandler}：
+ * <p>对于非 {@code ItemStacksResourceHandler} 的通用 {@link ResourceHandler}：</p>
  * <ul>
  *   <li>保留 {@link ResourceHandlerSlot#mayPickup} 的单件可提取语义，确保合法的部分取物（如右键取半或受单次提取上限约束的取物）不被误拦；</li>
  *   <li>在 {@link #mayPlace(ItemStack)} 与 {@link #getMaxStackSize(ItemStack)} 中通过只读模拟事务预检实际可提取与可插入数量，避免 {@code PICKUP} 异种交换在失败前先改写鼠标手持物品；</li>
  *   <li>向 {@code KltytonContainerMenu} 暴露 {@link #canSwapWithHotbar(ItemStack)} 与 {@link #simulateMaxExtractable()}，仅在确实需要搬走整组或指定数量的 {@code SWAP}/{@code QUICK_MOVE} 操作前做整组/定额可提取预检。</li>
- * </ul></p>
+ * </ul>
  */
 public final class MenuFilteredSlotItemHandler extends ResourceHandlerSlot implements FilterableSlot {
     private final MenuFilteredItemHandler handler;

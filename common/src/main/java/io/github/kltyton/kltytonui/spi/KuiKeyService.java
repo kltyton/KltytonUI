@@ -31,7 +31,7 @@ public interface KuiKeyService {
     /**
      * Whether an input event's key code matches a shortcut binding.
      *
-     * <p>An unbound shortcut reports {@link GLFW#GLFW_KEY_UNKNOWN} ({@code -1}),
+     * <p>An unbound shortcut reports {@link KeyCodes#KEY_UNKNOWN} ({@code -1}),
      * and malformed/unknown key input can arrive carrying the same {@code -1}
      * (a bad scancode on the Windows message path is one such case). A bare
      * {@code eventKey == boundKey} therefore makes every unbound shortcut fire
