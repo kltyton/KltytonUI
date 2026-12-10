@@ -756,7 +756,6 @@ public class ImageDrawer {
     private static void drawPlaceholder(PoseStack poseStack, float x, float y, float width, float height) {
         if (width <= 0 || height <= 0) return;
         flushBatch();
-        Base.resolveOffset(poseStack);
         Graph.drawFillRect(PoseMatrices.of(poseStack), x, y, x + width, y + height, PLACEHOLDER_COLOR);
     }
 
@@ -792,7 +791,6 @@ public class ImageDrawer {
         int textureHeight = texture.getHeight();
         TextureKey key = KuiServices.resources().locationOf(texture.getKey());
         if (textureWidth <= 0 || textureHeight <= 0 || key == null) return null;
-        Base.resolveOffset(poseStack);
         return new ReadyTexture(key, textureWidth, textureHeight);
     }
 

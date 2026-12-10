@@ -375,29 +375,58 @@ public class RenderElement {
         scrollVersion++;
     }
 
+    public long getScrollVersion() {
+        return scrollVersion;
+    }
+
     public void invalidateTransformVersion() {
         transformVersion++;
     }
 
     public long rectDependency(Document document) {
-        return dependency(document, false, true);
+        return dependency(document, false, true, null);
     }
 
     public long transformDependency(Document document) {
-        return dependency(document, true, true);
+        return dependency(document, true, true, null);
     }
 
     /** 与 {@link #rectDependency} 相同，但不混入 route 上任何 scrollVersion。 */
     public long rectDependencyExcludingScroll(Document document) {
-        return dependency(document, false, false);
+        return dependency(document, false, false, null);
     }
 
     /** 与 {@link #transformDependency} 相同，但不混入 route 上任何 scrollVersion。 */
     public long transformDependencyExcludingScroll(Document document) {
-        return dependency(document, true, false);
+        return dependency(document, true, false, null);
     }
 
-    private long dependency(Document document, boolean includeTransform, boolean includeScroll) {
+    /**
+     * 校验已提交矩形是否精确对应本帧滚动步进前的状态：若任一祖先存在尚未提交的滚动跳变
+     * （例如直接改写 scrollTop/滚动条拖拽未先提交），依赖戳必然失配，迫使回退到完整重建。
+     */
+    public boolean hasCommittedRectMatchingScrollVersions(
+            Document document,
+            java.util.IdentityHashMap<Element, Long> expectedScrollVersions
+    ) {
+        return committedRect != null
+                && committedRectDependency == dependency(document, false, true, expectedScrollVersions);
+    }
+
+    public boolean hasCommittedWorldTransformMatchingScrollVersions(
+            Document document,
+            java.util.IdentityHashMap<Element, Long> expectedScrollVersions
+    ) {
+        return committedWorldTransform != null
+                && committedTransformDependency == dependency(document, true, true, expectedScrollVersions);
+    }
+
+    private long dependency(
+            Document document,
+            boolean includeTransform,
+            boolean includeScroll,
+            java.util.IdentityHashMap<Element, Long> scrollVersionOverrides
+    ) {
         long value = 17L;
         if (document != null) {
             value = mix(value, document.getViewportVersion());
@@ -410,7 +439,8 @@ public class RenderElement {
             }
             value = mix(value, renderer.layoutVersion);
             if (includeScroll) {
-                value = mix(value, renderer.scrollVersion);
+                Long overrideVersion = scrollVersionOverrides == null ? null : scrollVersionOverrides.get(route[i]);
+                value = mix(value, overrideVersion != null ? overrideVersion : renderer.scrollVersion);
             }
             if (includeTransform) {
                 value = mix(value, renderer.transformVersion);
@@ -733,6 +763,7 @@ public class RenderElement {
             renderer.position.clear();
             dirtyMask |= Drawer.COMMIT_LAYOUT | Drawer.REPAINT | Drawer.HITTEST;
         } else if (layoutChanged) {
+            renderer.invalidateLayoutAncestors();
             element.forEachRoute(e -> e.getRenderer().size.clear());
             renderer.box.clear();
             if ((origin.isInFlow() || current.isInFlow()) && element.parentElement != null) {
@@ -740,7 +771,7 @@ public class RenderElement {
                 element.parentElement.children.forEach(sibling -> sibling.getRenderer().position.clear());
             } else renderer.position.clear();
 
-            dirtyMask |= Drawer.RELAYOUT;
+            dirtyMask |= Drawer.RELAYOUT | Drawer.COMMIT_LAYOUT;
         }
 
         if (paddingChanged || borderGeometryChanged || layoutChanged) {

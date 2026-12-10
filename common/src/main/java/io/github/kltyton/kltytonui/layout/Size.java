@@ -783,6 +783,19 @@ public record Size(double width, double height) {
         }
         contentWidth = constrainedContentWidth;
         contentHeight = constrainedContentHeight;
+        if (unsetHeight && !insetResolvedHeight && !flexMainSizeAssigned && !flexCrossHeightStretched
+                && !(aspectRatio != null && aspectRatio > 0 && (widthDefinite || parentAssignsColumnMainSize))
+                && (!intrinsicMeasurement || naturalWidthConstraint != null)
+                && !(element instanceof AbstractText)
+                && Layout.isFlexDisplay(style.display)) {
+            Flex ownFlex = Flex.of(element);
+            if (ownFlex.flexDirection.contains("column")) {
+                double columnMainHeight = Flex.computeColumnMainSizeAtCrossSize(element, contentWidth);
+                contentHeight = unsizedInline ? Math.max(0, columnMainHeight)
+                        : clampContentExtent(columnMainHeight, verticalBox, style, false,
+                                parentHeight, definiteParentHeight != null, element);
+            }
+        }
         Size tableContent = Layout.constrainedContentSize(element, contentWidth);
         if (tableContent != null) {
             contentWidth = tableContent.width();
@@ -894,19 +907,28 @@ public record Size(double width, double height) {
 
         Map<Element, Double> constraints = NATURAL_CONTENT_WIDTHS.get();
         Element[] route = element.getRouteArray();
+        int startIndex = route.length - 1;
+        double scaleWidth = getWindowWidth();
         if (!constraints.isEmpty()) {
-            for (Element current : route) {
-                Double constrainedWidth = constraints.get(current);
-                if (constrainedWidth != null) return Math.max(0, constrainedWidth);
+            for (int i = 0; i < route.length; i++) {
+                Double constrainedWidth = constraints.get(route[i]);
+                if (constrainedWidth != null) {
+                    scaleWidth = Math.max(0, constrainedWidth);
+                    if (i <= 1) return scaleWidth;
+                    startIndex = i - 1;
+                    break;
+                }
             }
         }
-        Set<Element> intrinsicOwners = INTRINSIC_WIDTH_OWNERS.get();
-        for (Element current : route) {
-            if (intrinsicOwners.contains(current)) {
-                // An unconstrained intrinsic-size owner has no definite containing
-                // width. Ignore any stale committed used width while collecting
-                // max-content contributions from its descendants.
-                return Math.max(0, getWindowWidth());
+        if (startIndex == route.length - 1) {
+            Set<Element> intrinsicOwners = INTRINSIC_WIDTH_OWNERS.get();
+            for (Element current : route) {
+                if (intrinsicOwners.contains(current)) {
+                    // An unconstrained intrinsic-size owner has no definite containing
+                    // width. Ignore any stale committed used width while collecting
+                    // max-content contributions from its descendants.
+                    return Math.max(0, getWindowWidth());
+                }
             }
         }
 
@@ -914,11 +936,11 @@ public record Size(double width, double height) {
         // once for tryResolveLength() and again for resolveLength(). The route
         // is already cached by the renderer, so resolve ancestors once from
         // the root while retaining the nearest usable containing block.
-        double scaleWidth = getWindowWidth();
         double nearestScaleWidth = scaleWidth;
-        for (int index = route.length - 1; index > 0; index--) {
+        boolean underNaturalConstraint = isNaturalMeasurementContext() && startIndex < route.length - 1;
+        for (int index = startIndex; index > 0; index--) {
             Element current = route[index];
-            Size cachedSize = current.getRenderer().size.get();
+            Size cachedSize = underNaturalConstraint ? null : current.getRenderer().size.get();
             boolean hasUsableSize = false;
             if (cachedSize != null) {
                 scaleWidth = Box.of(current).innerSize().width();

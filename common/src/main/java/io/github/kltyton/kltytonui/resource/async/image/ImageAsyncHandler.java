@@ -278,7 +278,11 @@ public final class ImageAsyncHandler extends AbstractAsyncHandler<ImageAsyncHand
         DataUri.Decoded data = DataUri.decode(path);
         if (data != null) return data.bytes();
         if (Loader.isRemotePath(path)) {
-            return NetworkAsyncHandler.INSTANCE.fetchBytes(path);
+            byte[] remoteBytes = NetworkAsyncHandler.INSTANCE.fetchBytes(path, NetworkAsyncHandler.ResourceKind.IMAGE);
+            if (Image.looksLikeHtmlOrJsonError(remoteBytes)) {
+                throw new java.io.IOException("远程图片返回非图片内容(HTML/JSON): " + path);
+            }
+            return remoteBytes;
         }
         try (InputStream stream = ClientLoader.getResourceStream(path)) {
             if (stream == null) {

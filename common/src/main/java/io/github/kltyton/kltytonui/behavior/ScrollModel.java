@@ -710,7 +710,7 @@ public final class ScrollModel {
         lastRenderStepNs = 0L;
         owner.getRenderer().invalidateScrollVersion();
         if (owner.document != null) {
-            owner.document.markDirty(owner, Drawer.REPAINT | Drawer.HITTEST);
+            owner.document.markDirty(owner, Drawer.COMMIT_LAYOUT | Drawer.REPAINT | Drawer.HITTEST);
         }
         owner.dispatchScrollEventIfChanged(beforeLeft, beforeTop);
     }

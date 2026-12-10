@@ -370,8 +370,10 @@ public final class LayoutCommit {
         if (paintList == null || paintList.isEmpty()) return;
 
         IdentityHashMap<Element, double[]> deltas = new IdentityHashMap<>();
+        IdentityHashMap<Element, Long> expectedScrollVersions = new IdentityHashMap<>();
         for (Document.ScrollShift shift : shifts) {
             if (shift.element() == null) continue;
+            expectedScrollVersions.putIfAbsent(shift.element(), shift.previousScrollVersion());
             double[] existing = deltas.get(shift.element());
             if (existing == null) {
                 deltas.put(shift.element(), new double[]{shift.dx(), shift.dy()});
@@ -391,14 +393,14 @@ public final class LayoutCommit {
             for (Element container : deltas.keySet()) {
                 if (container.document != document || !visited.add(container)) continue;
                 double[] shift = accumulateShift(container, deltas);
-                commitScrollTranslatedElement(container, shift[0], shift[1]);
+                commitScrollTranslatedElement(container, shift[0], shift[1], expectedScrollVersions);
             }
             for (int i = 0; i < paintList.size(); i++) {
                 Element target = RenderNode.getRenderNodeTarget(paintList.get(i));
                 if (target == null || target.document != document || !visited.add(target)) continue;
                 double[] shift = accumulateShift(target, deltas);
                 if (shift[0] == 0 && shift[1] == 0) continue;
-                commitScrollTranslatedElement(target, shift[0], shift[1]);
+                commitScrollTranslatedElement(target, shift[0], shift[1], expectedScrollVersions);
             }
         } finally {
             TransformFrameCache.end();
@@ -433,13 +435,23 @@ public final class LayoutCommit {
         return SHIFT_SCRATCH;
     }
 
-    private static void commitScrollTranslatedElement(Element target, double dx, double dy) {
+    private static void commitScrollTranslatedElement(
+            Element target,
+            double dx,
+            double dy,
+            IdentityHashMap<Element, Long> expectedScrollVersions
+    ) {
         if (!Interaction.isDisplayed(target)) return;
 
         Rect rect = target.getRenderer().getCommittedRect();
-        if (rect == null || !target.getRenderer().hasScrollStableCommittedRect()) {
-            // 提交之后发生过滚动以外的几何/样式变化，平移不再等价 —— 完整重建。
+        if (rect == null
+                || !target.getRenderer().hasCommittedRectMatchingScrollVersions(target.document, expectedScrollVersions)) {
+            // Committed rect is absent, invalidated by non-scroll changes, or behind an
+            // uncommitted scroll jump: rebuild from current scroll state so pixelated and
+            // non-pixelated siblings stay aligned on the exact same baseline.
             commitElement(target);
+            Rect refreshed = target.getRenderer().getCommittedRectIfValid();
+            if (refreshed != null) RectFrameCache.put(target, refreshed);
             return;
         }
 
@@ -457,7 +469,8 @@ public final class LayoutCommit {
         if (committed == null) return;
         long transformDependency = target.getRenderer().transformDependency(target.document);
         if (target.getRenderer().hasCommittedWorldTransform(transformDependency)) return;
-        if (target.getRenderer().hasScrollStableCommittedWorldTransform() && committed.equals(IDENTITY)) {
+        if (target.getRenderer().hasCommittedWorldTransformMatchingScrollVersions(target.document, expectedScrollVersions)
+                && committed.equals(IDENTITY)) {
             // 平移乘单位阵仍是单位阵，直接重盖戳。
             target.getRenderer().commitWorldTransform(committed, transformDependency);
             TransformFrameCache.put(target, committed);

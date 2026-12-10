@@ -913,6 +913,90 @@ public class Flex {
         return crossSize;
     }
 
+    /**
+     * Computes the intrinsic main-axis height of an auto-height {@code flex-direction: column}
+     * container once its cross-axis content width is known, so wrapped text children (including
+     * multi-line CJK paragraphs and nested flex/block containers) contribute their true wrapped
+     * line heights instead of single-line unconstrained measurements.
+     */
+    public static double computeColumnMainSizeAtCrossSize(Element parent, double availableCross) {
+        if (parent == null) return 0;
+        Flex flex = Flex.of(parent);
+        if (!flex.flexDirection.contains("column")) return 0;
+        if (flexWraps(flex) && resolveWrappedColumnAvailableHeight(parent) > 0) {
+            return computeContentSize(parent).height();
+        }
+        double crossWidth = Math.max(0, availableCross);
+        List<Element> flowItems = getFlowItems(parent.getRenderChildren());
+        int flowIndex = 0;
+        int participantCount = 0;
+        boolean hasTextParticipant = false;
+        double totalHeight = 0;
+        List<Node> childNodes = parent.getRenderChildNodes();
+        for (int i = 0; i < childNodes.size(); i++) {
+            Node child = childNodes.get(i);
+            if (child instanceof Element childElement) {
+                if (flowIndex >= flowItems.size() || flowItems.get(flowIndex) != childElement) continue;
+                Size measured = measureColumnItemAtCrossWidth(parent, childElement, crossWidth);
+                Box itemBox = Box.of(childElement);
+                totalHeight += measured.height() + itemBox.getMarginVertical();
+                participantCount++;
+                flowIndex++;
+                continue;
+            }
+            if (child instanceof TextNode textNode) {
+                FlexParticipant textParticipant = buildDirectTextParticipant(parent, textNode.getTextContent(), 0);
+                if (textParticipant != null) {
+                    totalHeight += textParticipant.size().height();
+                    participantCount++;
+                    hasTextParticipant = true;
+                }
+            }
+        }
+        if (!hasTextParticipant && parent.innerText != null && !parent.innerText.isBlank()) {
+            FlexParticipant textParticipant = buildDirectTextParticipant(parent, parent.innerText, 0);
+            if (textParticipant != null) {
+                totalHeight += textParticipant.size().height();
+                participantCount++;
+            }
+        }
+        if (participantCount > 1) {
+            totalHeight += resolveMainAxisGap(parent) * (participantCount - 1);
+        }
+        return totalHeight;
+    }
+
+    private static Size measureColumnItemAtCrossWidth(Element parent, Element item, double crossWidth) {
+        Style itemStyle = item.getComputedStyle();
+        Box itemBox = Box.of(item);
+        double horizontalBox = itemBox.getBorderHorizontal() + itemBox.getPaddingHorizontal();
+        double maxBorderBoxWidth = Math.max(0, crossWidth - itemBox.getMarginHorizontal());
+        CssLength widthLength = itemStyle.widthLength();
+        Double explicitWidth = widthLength.resolve(crossWidth, item);
+        if (explicitWidth != null) {
+            double resolvedContent = itemStyle.isBorderBox()
+                    ? Math.max(0, explicitWidth - horizontalBox)
+                    : Math.max(0, explicitWidth);
+            double clampedContent = Size.clampContentExtent(
+                    resolvedContent, horizontalBox, itemStyle, true, crossWidth, true, item);
+            return Size.naturalAtContentWidth(item, clampedContent);
+        }
+        if (shouldStretchCrossAxis(item, parent)) {
+            double availableContent = Math.max(0, maxBorderBoxWidth - horizontalBox);
+            double clampedContent = Size.clampContentExtent(
+                    availableContent, horizontalBox, itemStyle, true, crossWidth, true, item);
+            return Size.naturalAtContentWidth(item, clampedContent);
+        }
+        Size natural = Size.natural(item);
+        if (natural.width() <= maxBorderBoxWidth + 0.0001d) {
+            return natural;
+        }
+        double availableContent = Math.max(0, maxBorderBoxWidth - horizontalBox);
+        double clampedContent = Size.clampContentExtent(
+                availableContent, horizontalBox, itemStyle, true, crossWidth, true, item);
+        return Size.naturalAtContentWidth(item, clampedContent);
+    }
+
     private static double resolveFlexBaseMainSize(Element item, Element parent, boolean columnMainAxis, double naturalOuterMainSize) {
         if (item == null) return Math.max(0, naturalOuterMainSize);
         Style style = item.getComputedStyle();

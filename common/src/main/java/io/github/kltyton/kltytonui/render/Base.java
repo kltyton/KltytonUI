@@ -952,13 +952,11 @@ public class Base {
     }
 
     public static void resolveOffset(PoseStack poseStack) {
-        if (accumulateDepth) {
-            // A renderer-internal draw belongs to its enclosing RenderNode.
-            // Advancing here would let images and placeholders perturb every
-            // subsequent node's CSS paint depth.
-            return;
-        }
-        poseStack.translate(0, 0, depthStep);
+        // A renderer-internal draw (such as an image texture or loading placeholder)
+        // belongs to its enclosing RenderNode's paint depth in both flat 2D screens
+        // and world-space documents. Translating +depthStep here would push a lower
+        // node's draw ahead of later paint-list nodes (e.g. higher z-index / fixed modals)
+        // in the hardware depth buffer.
     }
 
     private static void resolvePaintOffset(PoseStack poseStack, RenderNode node) {

@@ -895,7 +895,7 @@ public class Window implements io.github.kltyton.kltytonui.script.host.KuiScript
             String resolved = Loader.resolve(contextPath == null ? "" : contextPath, rawUrl);
             byte[] bytes;
             if (Loader.isRemotePath(resolved)) {
-                bytes = NetworkAsyncHandler.INSTANCE.fetchBytes(resolved);
+                bytes = NetworkAsyncHandler.INSTANCE.fetchBytes(resolved, NetworkAsyncHandler.ResourceKind.FETCH);
             } else {
                 try (InputStream stream = ClientLoader.getResourceStream(resolved)) {
                     if (stream == null) {

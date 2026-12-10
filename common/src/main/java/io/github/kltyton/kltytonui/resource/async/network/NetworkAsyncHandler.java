@@ -25,6 +25,14 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
     public static final NetworkAsyncHandler INSTANCE = new NetworkAsyncHandler();
 
+    public enum ResourceKind {
+        GENERAL,
+        IMAGE,
+        FONT,
+        STYLESHEET,
+        FETCH
+    }
+
     private static final Map<String, CacheEntry> SUCCESS_CACHE = new ConcurrentHashMap<>();
     private static final AtomicLong LAST_SUCCESS_CACHE_SWEEP_MS = new AtomicLong();
     private static final Map<String, InFlightRequest> IN_FLIGHT = new ConcurrentHashMap<>();
@@ -46,11 +54,11 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         return handle;
     }
 
-    private static byte[] downloadWithRetry(String url) throws IOException {
+    private static byte[] downloadWithRetry(String url, ResourceKind kind) throws IOException {
         int attempt = 0;
         while (true) {
             try {
-                return downloadOnce(url);
+                return downloadOnce(url, kind);
             } catch (RetryableHttpException retryable) {
                 if (attempt >= NetworkPolicy.MAX_RETRY_COUNT) {
                     throw new IOException("下载失败: " + url + " (HTTP " + retryable.statusCode + ")", retryable);
@@ -80,7 +88,7 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         }
     }
 
-    private static byte[] downloadOnce(String originUrl) throws IOException {
+    private static byte[] downloadOnce(String originUrl, ResourceKind kind) throws IOException {
         acquirePermit();
         try {
             String requestUrl = originUrl;
@@ -102,7 +110,7 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
                         throw new IOException("下载失败: " + requestUrl + " (HTTP " + status + ")");
                     }
 
-                    validateContentType(connection.getContentType(), requestUrl);
+                    validateContentType(connection.getContentType(), requestUrl, kind);
                     int contentLength = connection.getContentLength();
                     if (contentLength > NetworkPolicy.MAX_CONTENT_LENGTH_BYTES) {
                         throw new IOException("资源超出大小限制(8MB): " + requestUrl);
@@ -147,19 +155,27 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         return connection;
     }
 
-    private static void validateContentType(String contentType, String url) throws IOException {
+    static void validateContentType(String contentType, String url, ResourceKind kind) throws IOException {
         if (contentType == null || contentType.isBlank()) return;
-        String normalized = contentType.toLowerCase();
-        if (normalized.startsWith("image/")) return;
-        if (normalized.startsWith("text/css")) return;
-        if (normalized.startsWith("font/")) return;
-        if (normalized.startsWith("application/font")) return;
-        // 通用二进制类型必须放行：GitHub raw 等静态托管对 .otf/.ttf 返回
-        // application/octet-stream，浏览器对 @font-face/图片子资源不做 MIME 白名单校验，
-        // 一律拒绝会让线上字体永远加载不出来。
-        if (normalized.startsWith("application/octet-stream")) return;
-        if (normalized.startsWith("binary/octet-stream")) return;
-        throw new IOException("远程资源类型不支持: " + url + " (Content-Type: " + contentType + ")");
+        if (kind == ResourceKind.FETCH) return;
+        String mediaType = extractMediaType(contentType);
+        if (mediaType.isEmpty()) return;
+        // 浏览器对 <img> / @font-face / 样式子资源不做僵硬的 MIME 白名单校验：
+        // Azure Blob / Xbox Live CDN（xforgeassets*.xboxlive.com）或 GitHub Raw 常返回
+        // application/x-www-form-urlencoded、application/octet-stream 等通用类型。
+        // 这里仅拦截明确的 HTML/JSON 错误页，其余类型交给下游解码器按字节魔数判定。
+        if ("text/html".equals(mediaType)
+                || "application/xhtml+xml".equals(mediaType)
+                || "application/json".equals(mediaType)
+                || mediaType.endsWith("+json")) {
+            throw new IOException("远程资源返回非资产错误页类型: " + url + " (Content-Type: " + contentType + ")");
+        }
+    }
+
+    private static String extractMediaType(String contentType) {
+        int semicolon = contentType.indexOf(';');
+        String raw = semicolon >= 0 ? contentType.substring(0, semicolon) : contentType;
+        return raw.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private static void acquirePermit() throws IOException {
@@ -203,6 +219,11 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
     }
 
     public byte[] fetchBytes(String url) throws IOException {
+        return fetchBytes(url, ResourceKind.GENERAL);
+    }
+
+    public byte[] fetchBytes(String url, ResourceKind kind) throws IOException {
+        ResourceKind effectiveKind = kind == null ? ResourceKind.GENERAL : kind;
         if (!Loader.isRemotePath(url)) {
             KltytonUI.LOGGER.error("[KUI Network] rejected non-HTTPS resource url={}", url);
             throw new IOException("仅允许 HTTPS 远程资源: " + url);
@@ -239,7 +260,7 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
 
         handle.markLoading();
         try {
-            byte[] bytes = downloadWithRetry(url);
+            byte[] bytes = downloadWithRetry(url, effectiveKind);
             putCache(url, bytes, System.currentTimeMillis());
             writeDiskCache(url, bytes);
             own.complete(bytes, null);

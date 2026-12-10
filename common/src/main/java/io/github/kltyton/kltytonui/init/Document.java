@@ -931,6 +931,7 @@ public class Document implements io.github.kltyton.kltytonui.script.host.KuiScri
                 activeScrollElements.remove(element);
                 continue;
             }
+            long previousScrollVersion = element.getRenderer().getScrollVersion();
             boolean elementChanged = element.stepScrollRender();
             if (elementChanged) {
                 element.getRenderer().invalidateScrollVersion();
@@ -938,7 +939,8 @@ public class Document implements io.github.kltyton.kltytonui.script.host.KuiScri
                 scrollShifts.add(new ScrollShift(
                         element,
                         element.getScrollRenderStepDeltaLeft(),
-                        element.getScrollRenderStepDeltaTop()
+                        element.getScrollRenderStepDeltaTop(),
+                        previousScrollVersion
                 ));
                 changed = true;
             }
@@ -952,9 +954,13 @@ public class Document implements io.github.kltyton.kltytonui.script.host.KuiScri
 
     /**
      * 一次渲染帧内滚动容器的位移记录。滚动只让后代整体平移，
-     * {@code LayoutCommit.commitScrollTranslation} 借此避免全量几何重建。
+     * {@code LayoutCommit.commitScrollTranslation} 借此避免全量几何重建，并通过
+     * {@code previousScrollVersion} 校验已提交矩形确实与平移前的滚动状态一致。
      */
-    public record ScrollShift(Element element, double dx, double dy) {
+    public record ScrollShift(Element element, double dx, double dy, long previousScrollVersion) {
+        public ScrollShift(Element element, double dx, double dy) {
+            this(element, dx, dy, element == null ? 0L : element.getRenderer().getScrollVersion() - 1L);
+        }
     }
 
     private final ArrayList<ScrollShift> scrollShifts = new ArrayList<>();
